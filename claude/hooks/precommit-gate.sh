@@ -27,6 +27,8 @@ if command -v ruff >/dev/null 2>&1 && git diff --cached --name-only --diff-filte
 fi
 
 # Run the project's tests.
+# Opt-out for repos whose tests are red by design (e.g. exercise templates).
+[ -f .claude/allow-red-tests ] && exit 0
 if [ -f package.json ] && jq -e '.scripts.test and (.scripts.test | contains("no test specified") | not)' package.json >/dev/null 2>&1; then
   out=$(npm test --silent 2>&1) || fail "npm test failed" "$out"
 elif [ -f pytest.ini ] || [ -f conftest.py ] || [ -d tests ] || grep -qs '\[tool\.pytest' pyproject.toml; then
