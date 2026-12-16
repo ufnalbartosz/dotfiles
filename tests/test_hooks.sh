@@ -1,0 +1,37 @@
+#!/bin/sh
+# Tests for the core plugin hooks: precommit-gate and python-check.
+. "$(dirname "$0")/lib.sh"
+HOOKS="$REPO/claude-plugin/plugins/core/hooks"
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/repo/sub"
+git -C "$tmp/repo" init -q
+git -C "$tmp/repo/sub" init -q
+repo=$(cd "$tmp/repo" && pwd -P)
+
+# gate <command>: run precommit-gate in dry-run mode from $repo, print what it says.
+gate() {
+    jq -n --arg c "$1" --arg d "$repo" '{tool_input: {command: $c}, cwd: $d}' |
+        PRECOMMIT_GATE_DRY_RUN=1 bash "$HOOKS/precommit-gate.sh"
+}
+
+assert_eq "gate: $repo" "$(gate 'git commit -m x')" "plain git commit is gated"
+assert_eq "gate: $repo/sub" "$(gate 'cd sub && git commit -m x')" "cd before commit moves the gate"
+assert_eq "gate: $repo/sub" "$(gate "git -C $repo/sub commit")" "git -C picks the repo"
+assert_eq "gate: $repo" "$(gate 'git --no-pager -c user.name=x commit -q')" "global options before commit"
+assert_eq "" "$(gate 'git log --grep commit')" "git log --grep commit is not a commit"
+assert_eq "" "$(gate 'echo git commit')" "echo git commit is not a commit"
+assert_eq "" "$(gate 'git commit-tree abc')" "commit-tree is not a commit"
+assert_eq "" "$(gate 'grep -r "git commit" .')" "grep for the words is not a commit"
+
+# python-check on a machine with no ruff, uv or uvx: nothing to run, never block.
+bare_path "$tmp/bin" jq dirname cat head
+printf 'def f(x: int) -> int:\n    return x\n' >"$tmp/ok.py"
+out=$(jq -n --arg f "$tmp/ok.py" '{tool_input: {file_path: $f}}' |
+    PATH="$tmp/bin" /bin/bash "$HOOKS/python-check.sh" 2>&1)
+code=$?
+assert_eq "0" "$code" "python-check exits 0 without ruff/uv"
+assert_eq "" "$out" "python-check is silent without ruff/uv"
+
+done_testing

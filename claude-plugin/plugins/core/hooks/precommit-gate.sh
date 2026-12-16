@@ -2,17 +2,65 @@
 # PreToolUse(Bash) gate: before `git commit`, lint staged Python and run the project's tests.
 # Exit 2 blocks the commit and feeds stderr back to Claude; exit 0 lets it through.
 # Projects with real git pre-commit hooks are still checked by git itself on top of this.
+# PRECOMMIT_GATE_DRY_RUN=1 prints "gate: <repo root>" for a commit and checks nothing.
 
 input=$(cat)
 command=$(jq -r '.tool_input.command // empty' <<<"$input")
 cwd=$(jq -r '.cwd // empty' <<<"$input")
 
-# Only act on commands that run `git commit` (also catches `cd x && git commit`).
-grep -Eq '(^|[^[:alnum:]_-])git[[:space:]]+(.*[[:space:]])?commit([[:space:]]|$)' <<<"$command" || exit 0
+# commit_dir <command> <dir>: print the directory the first `git commit` in the command
+# runs in, or nothing. A segment (split on && || ; | and newlines) is a commit only when
+# its first word is `git`, then global options, then `commit`. `cd` segments move the dir.
+commit_dir() {
+  local cmd=$1 dir=$2 seg i gdir
+  local -a w
+  cmd=${cmd//&&/$'\n'}
+  cmd=${cmd//||/$'\n'}
+  cmd=${cmd//;/$'\n'}
+  cmd=${cmd//|/$'\n'}
+  while IFS= read -r seg; do
+    read -r -a w <<<"$seg"
+    i=0
+    while [[ $i -lt ${#w[@]} && ${w[$i]} == [A-Za-z_]*=* ]]; do i=$((i + 1)); done
+    [[ $i -lt ${#w[@]} ]] || continue
+    case ${w[$i]} in
+      cd)
+        dir=$(cd "$dir" 2>/dev/null && cd "${w[$((i + 1))]:-$HOME}" 2>/dev/null && pwd -P) || return 0
+        continue
+        ;;
+      git) ;;
+      *) continue ;;
+    esac
+    gdir=$dir
+    i=$((i + 1))
+    while [[ $i -lt ${#w[@]} ]]; do
+      case ${w[$i]} in
+        -C)
+          i=$((i + 1))
+          gdir=$(cd "$dir" 2>/dev/null && cd "${w[$i]//[\"\']/}" 2>/dev/null && pwd -P) || return 0
+          ;;
+        -c) i=$((i + 1)) ;;
+        -p | -P | --paginate | --no-pager | --bare | --literal-pathspecs | --no-replace-objects | --git-dir=* | --work-tree=* | --namespace=*) ;;
+        commit)
+          echo "$gdir"
+          return 0
+          ;;
+        *) break ;;
+      esac
+      i=$((i + 1))
+    done
+  done <<<"$cmd"
+}
 
-cd "${cwd:-.}" 2>/dev/null || exit 0
-root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+dir=$(commit_dir "$command" "${cwd:-$PWD}")
+[ -n "$dir" ] || exit 0
+root=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || exit 0
 cd "$root" || exit 0
+
+if [ -n "${PRECOMMIT_GATE_DRY_RUN:-}" ]; then
+  echo "gate: $root"
+  exit 0
+fi
 
 fail() {
   echo "pre-commit gate: $1 — fix before committing." >&2
