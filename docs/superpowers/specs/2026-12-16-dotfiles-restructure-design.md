@@ -1,6 +1,14 @@
 # Dotfiles restructure: agent harness first
 
-Status: draft for approval, 2026-12-16. Calls marked **(my call)** were not decided by the user; check them.
+Status: approved 2026-12-16 (the user said to start the build). Calls marked **(my call)** were not decided by the user; check them.
+
+## Decisions after review (2026-12-16)
+
+- Open questions resolved as my calls: the Cursor settings merge, the two JSON tasks and `jsonstr.js` are dropped (never deployed); the third-party plugin list stays unchanged until the user prunes it.
+- `link-sessions` and `rename-sessions` stay two skills in the `cmux` plugin. Merging them would change the triggers the work laptop relies on.
+- `tmux/` and `vim/` stay (small, portable). The worktrunk config moves to `git/worktrunk.toml` without the `update-workspace.py` hooks; its CLAUDE.md, shared `.venv` and direnv hooks stay.
+- The one-line "use uv, never pip/venv/poetry" rule stays always-loaded in `AGENTS.md`, because it matters before any `.py` file is read. The rest of the Python conventions go path-scoped.
+- Spike findings (live cmux, 2026-12-16): eglot + pyright navigation works in a cmux split; ⌘-click reaches the editor command only with `app.openSupportedFilesInCmux: false`, so `bin/e` hands non-text files (PDF, images, HTML, video) to `open`; moving between Emacs and Claude panes uses cmux's own keys (⌥⌘ + arrows, ⌘[ back), plus "Focus last" bound to ⌘'; the real ⌘-click argv and `/ide` against monet are still to be confirmed by the user.
 
 ## Intent
 
