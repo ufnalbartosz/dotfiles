@@ -1,8 +1,10 @@
+# delta pages and filters diffs when it is installed; otherwise git uses less and
+# cat, so machines without delta still work. Git runs both commands with sh.
 [core]
-    pager = delta
+    pager = "if command -v delta >/dev/null 2>&1; then delta; else less; fi"
 
 [interactive]
-    diffFilter = delta --color-only
+    diffFilter = "if command -v delta >/dev/null 2>&1; then delta --color-only; else cat; fi"
 
 [delta]
     navigate = true
