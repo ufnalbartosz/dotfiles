@@ -1,0 +1,15 @@
+*~
+\#*#
+ac-comphist.dat
+.mc-lists.el
+recentf
+session.*
+auto-save-list/
+snippets/
+elpa/
+eln-cache/
+network-security.data
+site-lisp/
+transient/
+undo-tree-history/
+tree-sitter/
