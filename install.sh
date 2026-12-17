@@ -17,8 +17,11 @@ NO_PLUGIN=0
 WANT_EDITOR=0
 WANT_MAC=0
 WANT_CURSOR=0
+LAYERS_GIVEN=0
+PLUGIN_MODE=0
 DRIFT=0
 PLANNED=""
+FLAGS_FILE=$CONFIG/dotfiles/install-flags
 
 usage() {
     cat <<'EOF'
@@ -33,16 +36,19 @@ Usage: install.sh [options]
                 marketplace (machines that block plugins)
   --check       change nothing; list what would change; exit 1 if anything would
   -h, --help    this help
+
+Without layer flags (--editor, --mac, --cursor, --all, --no-plugin), the layers
+of the last run are used again; they are kept in ~/.config/dotfiles/install-flags.
 EOF
 }
 
 for arg in "$@"; do
     case $arg in
-        --editor) WANT_EDITOR=1 ;;
-        --mac) WANT_MAC=1 ;;
-        --cursor) WANT_CURSOR=1 ;;
-        --all) WANT_EDITOR=1 WANT_MAC=1 WANT_CURSOR=1 ;;
-        --no-plugin) NO_PLUGIN=1 ;;
+        --editor) WANT_EDITOR=1 LAYERS_GIVEN=1 ;;
+        --mac) WANT_MAC=1 LAYERS_GIVEN=1 ;;
+        --cursor) WANT_CURSOR=1 LAYERS_GIVEN=1 ;;
+        --all) WANT_EDITOR=1 WANT_MAC=1 WANT_CURSOR=1 LAYERS_GIVEN=1 ;;
+        --no-plugin) NO_PLUGIN=1 LAYERS_GIVEN=1 ;;
         --check) CHECK=1 ;;
         -h | --help)
             usage
@@ -127,8 +133,9 @@ json_tool() {
 
 # merge_settings <tool> <live> <repo> <plugin|noplugin> <plugins dir>
 # Print the live settings with the repo's owned keys merged in: objects merge with
-# the repo winning, permissions.allow is the ordered union, legacy hook entries and
-# dead MCP servers are removed. noplugin also adds the core and cmux plugin hooks
+# the repo winning, permissions.allow is the ordered union, the hook entries earlier
+# versions of this repo wrote (~/.claude/hooks/{notify,python-check,precommit-gate}.sh)
+# and dead MCP servers are removed. noplugin also adds the core and cmux plugin hooks
 # with repo paths.
 merge_settings() {
     if [ "$1" = jq ]; then
@@ -144,7 +151,7 @@ merge_settings() {
 JQ_MERGE='
 def uniq: reduce .[] as $x ([]; if any(.[]; . == $x) then . else . + [$x] end);
 def legacy: (.command // "") as $c
-  | ($c | contains("/.claude/hooks/"))
+  | ($c | test("/\\.claude/hooks/(notify|python-check|precommit-gate)\\.sh"))
     or ($mode == "plugin" and ($c | contains("/claude-plugin/plugins/")));
 ($repo[0] | del(.hooks)
   | if $mode == "noplugin" then del(.enabledPlugins["core@dotfiles"], .enabledPlugins["cmux@dotfiles"]) else . end) as $r
@@ -177,7 +184,7 @@ def legacy: (.command // "") as $c
 
 # shellcheck disable=SC2016 # a Python program, not shell
 PY_MERGE='
-import json, sys
+import json, re, sys
 
 live_path, repo_path, mode, plugins = sys.argv[1:5]
 OURS = ("core@dotfiles", "cmux@dotfiles")
@@ -201,7 +208,7 @@ def merge(a, b):
 
 
 def legacy(cmd):
-    return "/.claude/hooks/" in cmd or (
+    return re.search(r"/\.claude/hooks/(notify|python-check|precommit-gate)\.sh", cmd) or (
         mode == "plugin" and "/claude-plugin/plugins/" in cmd
     )
 
@@ -295,8 +302,8 @@ claude_settings() {
         note "neither jq nor python3 found: $live not merged"
         return 0
     fi
-    mode=plugin
-    [ "$NO_PLUGIN" = 1 ] && mode=noplugin
+    mode=noplugin
+    [ "$PLUGIN_MODE" = 1 ] && mode=plugin
     work=$(mktemp -d)
     [ -f "$live" ] || echo '{}' >"$work/live.json"
     [ -f "$live" ] && cp "$live" "$work/live.json"
@@ -309,57 +316,98 @@ claude_settings() {
     canonical "$tool" "$work/live.json" >"$work/a"
     canonical "$tool" "$work/merged.json" >"$work/b"
     if [ ! -f "$live" ] || ! cmp -s "$work/a" "$work/b"; then
-        if change "merge owned keys into $live"; then
+        keys=$(changed_keys "$tool" "$work/live.json" "$work/merged.json")
+        if change "merge owned keys into $live (${keys:-new file})"; then
             mkdir -p "$HOME/.claude/backups"
             [ -f "$live" ] && cp "$live" "$HOME/.claude/backups/settings.json.bak-$STAMP"
             [ -L "$live" ] && rm "$live"
             cat "$work/merged.json" >"$live"
-        else
-            diff "$work/a" "$work/b" | sed -n '1,20p' | sed 's/^/    /'
         fi
     fi
     rm -rf "$work"
 }
 
+# changed_keys <tool> <a> <b>: the top-level keys whose values differ, comma-separated.
+# Names only: settings.json can hold tokens, and output must never show values.
+changed_keys() {
+    if [ "$1" = jq ]; then
+        jq -n -r --slurpfile a "$2" --slurpfile b "$3" \
+            '[($a[0] + $b[0]) | keys[]] | map(select($a[0][.] != $b[0][.])) | join(", ")'
+    else
+        python3 -c '
+import json, sys
+a, b = (json.load(open(p)) for p in sys.argv[1:3])
+print(", ".join(k for k in sorted(set(a) | set(b)) if k not in a or k not in b or a[k] != b[k]))' "$2" "$3"
+    fi
+}
+
+# plugins_install: register the marketplace and install core and cmux; return 1 when
+# Claude Code refuses (plugin policy) or fails. --check reports and returns 0.
+plugins_install() {
+    market="$DOTFILES/claude-plugin"
+    current=$(marketplace_path)
+    list=$(claude plugin list 2>/dev/null)
+    if [ "$CHECK" = 1 ]; then
+        [ "$current" = "$market" ] || change "register plugin marketplace $market"
+        for plugin in core cmux; do
+            case $list in *"$plugin@dotfiles"*) ;; *) change "install plugin $plugin@dotfiles" ;; esac
+        done
+        return 0
+    fi
+    if [ "$current" != "$market" ]; then
+        if [ -n "$current" ]; then
+            say "marketplace moved from $current; re-registering"
+            claude plugin marketplace remove dotfiles >/dev/null 2>&1
+        fi
+        claude plugin marketplace add "$market" >/dev/null 2>&1
+        [ "$(marketplace_path)" = "$market" ] || return 1
+        say "registered plugin marketplace $market"
+    fi
+    for plugin in core cmux; do
+        case $list in *"$plugin@dotfiles"*) ;; *) claude plugin install "$plugin@dotfiles" >/dev/null 2>&1 ;; esac
+        claude plugin update "$plugin@dotfiles" >/dev/null 2>&1
+    done
+    list=$(claude plugin list 2>/dev/null)
+    for plugin in core cmux; do
+        case $list in *"$plugin@dotfiles"*) ;; *) return 1 ;; esac
+    done
+    say "plugins core@dotfiles, cmux@dotfiles installed and refreshed"
+}
+
+# claude_plugins: skills and hooks come from the plugin when it installs; otherwise
+# (--no-plugin, no claude, plugins refused) skills are linked into ~/.claude/skills
+# and claude_settings writes the hooks into settings.json.
 claude_plugins() {
-    if [ "$NO_PLUGIN" = 1 ]; then
+    PLUGIN_MODE=0
+    if [ "$NO_PLUGIN" = 0 ]; then
+        if ! has claude; then
+            note "claude not found: linked skills and hooks instead of the plugin (re-run after installing Claude Code)"
+        elif plugins_install; then
+            PLUGIN_MODE=1
+        else
+            note "plugins unavailable (refused or failed): linked skills and hooks instead"
+        fi
+    fi
+    if [ "$PLUGIN_MODE" = 0 ]; then
         for skill in "$DOTFILES"/claude-plugin/plugins/*/skills/*/; do
             skill=${skill%/}
             link "$skill" "$HOME/.claude/skills/$(basename "$skill")"
         done
         return 0
     fi
-    # The plugin provides these skills; links from an earlier --no-plugin run would load them twice.
-    for entry in "$HOME/.claude/skills"/*; do
-        [ -L "$entry" ] || continue
-        case $(readlink "$entry") in
-            "$DOTFILES"/claude-plugin/*) change "remove skill link $entry (the plugin provides it)" && rm "$entry" ;;
-        esac
+    # The plugin provides these skills: links from a --no-plugin run, or copies made by
+    # hand before the plugin existed, would load them twice.
+    for skill in "$DOTFILES"/claude-plugin/plugins/*/skills/*/; do
+        skill=${skill%/}
+        entry="$HOME/.claude/skills/$(basename "$skill")"
+        if [ -L "$entry" ]; then
+            case $(readlink "$entry") in
+                "$DOTFILES"/claude-plugin/*) change "remove skill link $entry (the plugin provides it)" && rm "$entry" ;;
+            esac
+        elif [ -d "$entry" ]; then
+            change "move $entry aside (the plugin provides it)" && backup "$entry"
+        fi
     done
-    if ! has claude; then
-        note "claude not found: plugins not registered (install Claude Code, then re-run)"
-        return 0
-    fi
-    market="$DOTFILES/claude-plugin"
-    current=$(marketplace_path)
-    if [ "$CHECK" = 1 ]; then
-        [ "$current" = "$market" ] || change "register plugin marketplace $market"
-        list=$(claude plugin list 2>/dev/null)
-        for plugin in core cmux; do
-            case $list in *"$plugin@dotfiles"*) ;; *) change "install plugin $plugin@dotfiles" ;; esac
-        done
-        return 0
-    fi
-    if [ -n "$current" ] && [ "$current" != "$market" ]; then
-        say "marketplace moved from $current; re-registering"
-        claude plugin marketplace remove dotfiles >/dev/null 2>&1
-    fi
-    claude plugin marketplace add "$market" >/dev/null 2>&1 || note "could not register $market"
-    for plugin in core cmux; do
-        claude plugin install "$plugin@dotfiles" >/dev/null 2>&1 || note "could not install $plugin@dotfiles"
-        claude plugin update "$plugin@dotfiles" >/dev/null 2>&1
-    done
-    say "plugins core@dotfiles, cmux@dotfiles installed and refreshed"
 }
 
 zshrc() {
@@ -398,7 +446,12 @@ ohmyzsh() {
     done
     # Only the stock `plugins=(git)` line is replaced; a customised list is left alone.
     # zsh-syntax-highlighting must stay last.
-    plugins="git fzf z sudo extract gh macos copypath colored-man-pages zsh-autosuggestions zsh-syntax-highlighting"
+    plugins="git"
+    has fzf && plugins="$plugins fzf"
+    plugins="$plugins z sudo extract"
+    has gh && plugins="$plugins gh"
+    [ "$(uname)" = Darwin ] && plugins="$plugins macos"
+    plugins="$plugins copypath colored-man-pages zsh-autosuggestions zsh-syntax-highlighting"
     if grep -Eq '^plugins=\(git\)[[:space:]]*$' "$HOME/.zshrc" 2>/dev/null; then
         if change "set plugins=($plugins) in ~/.zshrc"; then
             tmp=$(mktemp)
@@ -422,8 +475,8 @@ layer_agents() {
     for rule in "$DOTFILES"/claude/rules/*.md; do
         link "$rule" "$HOME/.claude/rules/$(basename "$rule")"
     done
-    claude_settings
     claude_plugins
+    claude_settings
     zshrc
     ohmyzsh
     gitconfig
@@ -490,16 +543,38 @@ sudoers_rule() {
     rm -f "$rendered"
 }
 
+# brew_missing <Brewfile>: print the brew/cask lines whose probe is not on this machine.
+# The probe is the first word of the line's comment, before ":": a command on PATH or
+# an absolute path. Tools that came another way (Apple's git, uv's own installer) count.
+brew_missing() {
+    sed -n -E 's/^(brew|cask) "([^"]+)"[[:space:]]*#[[:space:]]*([^:]+):.*/\1 \2 \3/p' "$1" |
+        while read -r kind name probe; do
+            case $probe in
+                /*) [ -e "$probe" ] && continue ;;
+                *) has "$probe" && continue ;;
+            esac
+            printf '%s "%s"\n' "$kind" "$name"
+        done
+}
+
 layer_mac() {
     if [ "$(uname)" != Darwin ]; then
         note "--mac: not macOS, skipped"
         return 0
     fi
+    brewfile=${DOTFILES_BREWFILE:-$DOTFILES/mac/Brewfile}
     if ! has brew; then
         note "Homebrew not found: install it from https://brew.sh, then rerun --mac"
-    elif ! brew bundle check --file "$DOTFILES/mac/Brewfile" >/dev/null 2>&1; then
-        if change "brew bundle mac/Brewfile"; then
-            brew bundle --file "$DOTFILES/mac/Brewfile" --no-upgrade || note "brew bundle failed"
+    else
+        missing=$(brew_missing "$brewfile")
+        if [ -n "$missing" ]; then
+            names=$(printf '%s\n' "$missing" | sed -E 's/^[a-z]+ "([^"]+)"$/\1/' | tr '\n' ' ')
+            if change "brew install ${names% }"; then
+                bundle=$(mktemp)
+                printf '%s\n' "$missing" >"$bundle"
+                brew bundle --file "$bundle" --no-upgrade || note "brew bundle failed"
+                rm -f "$bundle"
+            fi
         fi
     fi
     link "$DOTFILES/mac/cmux/cmux-sleep-sync" "$HOME/.local/bin/cmux-sleep-sync"
@@ -518,6 +593,29 @@ layer_cursor() {
 
 # ---------------------------------------------------------------- main
 
+# layer_flags: the layer flags of this run, for FLAGS_FILE.
+layer_flags() {
+    flags=""
+    [ "$WANT_EDITOR" = 1 ] && flags="$flags --editor"
+    [ "$WANT_MAC" = 1 ] && flags="$flags --mac"
+    [ "$WANT_CURSOR" = 1 ] && flags="$flags --cursor"
+    [ "$NO_PLUGIN" = 1 ] && flags="$flags --no-plugin"
+    echo "${flags# }"
+}
+
+if [ "$LAYERS_GIVEN" = 0 ] && [ -s "$FLAGS_FILE" ]; then
+    read -r saved <"$FLAGS_FILE"
+    for arg in $saved; do
+        case $arg in
+            --editor) WANT_EDITOR=1 ;;
+            --mac) WANT_MAC=1 ;;
+            --cursor) WANT_CURSOR=1 ;;
+            --no-plugin) NO_PLUGIN=1 ;;
+        esac
+    done
+    note "layers from the last run: $(layer_flags)"
+fi
+
 [ "$CHECK" = 1 ] || echo "dotfiles: installing from $DOTFILES"
 layer_agents
 [ "$WANT_EDITOR" = 1 ] && layer_editor
@@ -531,5 +629,9 @@ prune_links "$HOME" "$HOME/.claude" "$HOME/.claude/skills" "$HOME/.claude/hooks"
 if [ "$CHECK" = 1 ]; then
     [ "$DRIFT" = 0 ] && echo "in sync"
     exit "$DRIFT"
+fi
+if [ "$(layer_flags)" != "$(cat "$FLAGS_FILE" 2>/dev/null)" ]; then
+    mkdir -p "$(dirname "$FLAGS_FILE")"
+    layer_flags >"$FLAGS_FILE"
 fi
 echo "done"

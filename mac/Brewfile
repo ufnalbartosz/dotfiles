@@ -1,24 +1,28 @@
-# Core Homebrew packages. `install.sh --mac` runs `brew bundle --no-upgrade` on
-# this file: it installs what is missing and leaves installed versions alone.
+# Core Homebrew packages, installed by `install.sh --mac`.
+#
+# The first word of each comment, before the colon, shows the package is already
+# there: a command on PATH or an app path. --mac installs only the lines whose
+# command or app is missing, so tools that came another way (Apple's git, uv's
+# own installer) are left alone, and it never upgrades.
 # Optional extras: brew bundle --file mac/Brewfile.extras
 
 # Core dev tools
-brew "git"
-brew "gh"          # GitHub CLI
-brew "git-delta"   # Enhanced Git diffs
-brew "jq"          # JSON on the command line; install.sh merges settings with it
-brew "node"        # npx, and npm for the TypeScript and Bash language servers
-brew "ripgrep"     # Fast code search
-brew "fzf"         # Interactive fuzzy finder
-brew "bat"         # Syntax-highlighted previews for fzf
-brew "worktrunk"   # Git worktree management
-brew "direnv"      # Per-directory env: auto-activates each worktree's .venv on cd
-brew "tmux"        # Persistent terminal sessions
-brew "uv"          # Python: uv, uvx (ruff, mypy, basedpyright)
+brew "git"         # git: version control
+brew "gh"          # gh: GitHub CLI
+brew "git-delta"   # delta: enhanced git diffs (git/gitconfig falls back to less without it)
+brew "jq"          # jq: JSON on the command line; install.sh and the hooks use it
+brew "node"        # node: npx, and npm for the TypeScript and Bash language servers
+brew "ripgrep"     # rg: fast code search
+brew "fzf"         # fzf: interactive fuzzy finder
+brew "bat"         # bat: syntax-highlighted previews for fzf
+brew "worktrunk"   # wt: git worktree management
+brew "direnv"      # direnv: per-directory env, auto-activates each worktree's .venv on cd
+brew "tmux"        # tmux: persistent terminal sessions
+brew "uv"          # uv: Python (uv, uvx: ruff, mypy, basedpyright)
 
 # Python tooling
-brew "pyright"     # Python language server for Claude Code's pyright-lsp plugin
+brew "pyright"     # pyright: Python language server for Claude Code's pyright-lsp plugin
 
 # Apps
-cask "cmux"        # Terminal with agent status, notifications, session resume
-cask "emacs-app"   # Emacs, latest stable, for code browsing in a cmux split
+cask "cmux"        # /Applications/cmux.app: terminal with agent status, notifications, session resume
+cask "emacs-app"   # emacs: Emacs, latest stable, for code browsing in a cmux split

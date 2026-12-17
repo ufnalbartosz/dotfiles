@@ -15,6 +15,9 @@ cat >"$tmp/stub/claude" <<'EOF'
 # Stub Claude CLI: log every call; remember the marketplace and installs so the
 # list commands report them the way the real CLI does.
 echo "$*" >>"$STUB_LOG"
+if [ -n "${STUB_REFUSE:-}" ]; then
+    case "$1 $2 $3" in "plugin marketplace add" | "plugin install "*) exit 1 ;; esac
+fi
 case "$1 $2 $3" in
     "plugin marketplace add") echo "$4" >"$STUB_LOG.market" ;;
     "plugin marketplace list") [ -f "$STUB_LOG.market" ] &&
@@ -155,10 +158,17 @@ if [ "$(uname)" = Darwin ]; then
         printf '#!/bin/sh\necho "%s $*" >>"$STUB_LOG"\n' "$tool" >"$tmp/stub/$tool"
         chmod +x "$tmp/stub/$tool"
     done
-    printf '#!/bin/sh\necho "brew $*" >>"$STUB_LOG"\n[ "$1 $2" != "bundle check" ]\n' >"$tmp/stub/brew"
-    out=$(DOTFILES_SUDOERS="$tmp/no-such-sudoers" install --mac 2>&1 </dev/null)
+    printf '#!/bin/sh\necho "brew $*" >>"$STUB_LOG"\n[ "$1" = bundle ] && cat "$3" >>"$STUB_LOG.brewfile"\nexit 0\n' >"$tmp/stub/brew"
+    printf '%s\n' 'brew "git"            # git: present on every test machine' \
+        'brew "nosuch-tool-x"  # nosuch-tool-x: never installed' \
+        'cask "nosuch-app"     # /Applications/Nosuch Test.app: an app path' >"$tmp/Brewfile"
+    out=$(DOTFILES_BREWFILE="$tmp/Brewfile" install --mac --check 2>&1 </dev/null)
+    assert_contains "$out" "would brew install nosuch-tool-x nosuch-app" "--check names only the missing Homebrew entries"
+    out=$(DOTFILES_BREWFILE="$tmp/Brewfile" DOTFILES_SUDOERS="$tmp/no-such-sudoers" install --mac 2>&1 </dev/null)
     log=$(cat "$STUB_LOG")
-    assert_contains "$log" "brew bundle --file $REPO/mac/Brewfile --no-upgrade" "brew bundle from mac/Brewfile"
+    assert_contains "$log" "brew bundle --file" "brew bundle runs for missing entries"
+    assert_eq 'brew "nosuch-tool-x"
+cask "nosuch-app"' "$(cat "$STUB_LOG.brewfile")" "the bundle holds only entries whose command or app is missing"
     assert_link "$HOME/.local/bin/cmux-sleep-sync" "$REPO/mac/cmux/cmux-sleep-sync"
     assert_link "$HOME/.config/ghostty/config" "$REPO/mac/ghostty/config"
     assert_eq 0 "$(printf '%s\n' "$log" | grep -c '^sudo')" "sudo not run without a terminal"
@@ -169,6 +179,68 @@ fi
 # --- --no-plugin also merges the cmux plugin's keep-awake hooks ---
 assert_contains "$(HOME="$tmp/home noplugin" jq -c '[.hooks.UserPromptSubmit[]?.hooks[].command]' "$tmp/home noplugin/.claude/settings.json")" \
     "$REPO/claude-plugin/plugins/cmux/hooks/keep-awake.sh" "keep-awake hook merged without the plugin"
+
+# --- plugins refused (policy, or claude missing): skills and hooks fall back to links ---
+fresh_home refused
+out=$(STUB_REFUSE=1 install 2>&1)
+assert_link "$HOME/.claude/skills/karpathy-guidelines" "$REPO/claude-plugin/plugins/core/skills/karpathy-guidelines"
+assert_contains "$(settings '[.hooks.PostToolUse[].hooks[].command]')" "$REPO/claude-plugin/plugins/core/hooks/python-check.sh" "hooks merged when plugins are refused"
+assert_eq 'null' "$(settings '.enabledPlugins["core@dotfiles"]')" "refused plugins are not enabled"
+assert_contains "$out" "plugins unavailable" "says the plugins could not be installed"
+assert_eq 0 "$(printf '%s\n' "$out" | grep -c 'installed and refreshed')" "no false success message"
+fresh_home noclaude
+PATH="$(dirname "$(command -v jq)"):/usr/bin:/bin" sh "$REPO/install.sh" >/dev/null 2>&1
+assert_link "$HOME/.claude/skills/link-sessions" "$REPO/claude-plugin/plugins/cmux/skills/link-sessions"
+
+# --- a plain re-run keeps the layers of the last run ---
+HOME="$tmp/home cursor"
+STUB_LOG="$tmp/claude-cursor.log"
+rm "$cursor_dir/keybindings.json"
+out=$(install --check 2>&1)
+assert_contains "$out" "would link $cursor_dir/keybindings.json" "--check without flags checks the layers installed last"
+HOME="$tmp/home noplugin"
+STUB_LOG="$tmp/claude-noplugin.log"
+install >/dev/null 2>&1
+assert_link "$HOME/.claude/skills/karpathy-guidelines" "$REPO/claude-plugin/plugins/core/skills/karpathy-guidelines"
+if [ -s "$STUB_LOG" ]; then fail "plain re-run of a --no-plugin machine stays without the plugin"; else pass "plain re-run of a --no-plugin machine stays without the plugin"; fi
+
+# --- plugin mode: a real skill dir the plugin now provides is moved aside, not loaded twice ---
+fresh_home realskill
+mkdir -p "$HOME/.claude/skills/karpathy-guidelines" "$HOME/.claude/skills/mine"
+echo "old copy" >"$HOME/.claude/skills/karpathy-guidelines/SKILL.md"
+install >/dev/null 2>&1
+if [ -e "$HOME/.claude/skills/karpathy-guidelines" ]; then fail "plugin skill dir moved out of skills"; else pass "plugin skill dir moved out of skills"; fi
+assert_eq "old copy" "$(cat "$HOME/.claude/backups/skills"/karpathy-guidelines.bak-*/SKILL.md)" "moved to ~/.claude/backups/skills"
+if [ -d "$HOME/.claude/skills/mine" ]; then pass "other skills left alone"; else fail "other skills left alone"; fi
+
+# --- only the hooks earlier versions of this repo wrote are removed ---
+fresh_home ownhook
+mkdir -p "$HOME/.claude"
+printf '%s\n' '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"\"$HOME/.claude/hooks/my-own-thing.sh\""},{"type":"command","command":"\"$HOME/.claude/hooks/notify.sh\" done"}]}]}}' >"$HOME/.claude/settings.json"
+for tool in jq python3; do
+    cp "$HOME/.claude/settings.json" "$tmp/ownhook-seed.json"
+    DOTFILES_JSON=$tool install >/dev/null 2>&1
+    assert_eq '["\"$HOME/.claude/hooks/my-own-thing.sh\""]' "$(settings '[.hooks.Stop[].hooks[].command]')" "[$tool] user hook in ~/.claude/hooks kept"
+    cp "$tmp/ownhook-seed.json" "$HOME/.claude/settings.json"
+done
+
+# --- --check names settings keys, never prints their values ---
+fresh_home secret
+mkdir -p "$HOME/.claude"
+# apiToken sorts last among the live keys, so the merge adds a comma to its line.
+printf '%s\n' '{"apiToken":"tok-12345"}' >"$HOME/.claude/settings.json"
+out=$(install --check 2>&1)
+assert_eq 0 "$(printf '%s\n' "$out" | grep -c 'tok-12345')" "--check output has no settings values"
+assert_contains "$out" "cleanupPeriodDays" "--check names the keys that would change"
+
+# --- Oh My Zsh: plugins for tools the machine lacks are left out ---
+fresh_home omz
+mkdir -p "$HOME/.oh-my-zsh/custom/plugins/zsh-autosuggestions" "$HOME/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting"
+printf '%s\n' 'plugins=(git)' >"$HOME/.zshrc"
+PATH="$tmp/stub:$(dirname "$(command -v jq)"):/usr/bin:/bin" sh "$REPO/install.sh" >/dev/null 2>&1
+line=$(grep '^plugins=' "$HOME/.zshrc")
+case $line in *" fzf "* | *" gh "*) fail "no fzf or gh plugin without fzf and gh: $line" ;; *) pass "no fzf or gh plugin without fzf and gh" ;; esac
+assert_contains "$line" "zsh-autosuggestions zsh-syntax-highlighting)" "syntax highlighting stays last"
 
 # --- the zsh entry point loads the tools ---
 if command -v zsh >/dev/null 2>&1; then

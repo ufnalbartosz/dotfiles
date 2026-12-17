@@ -2,7 +2,8 @@
 
 What `install.sh` puts where, and how each tool picks it up. The installer is
 safe to rerun; `install.sh --check` lists what differs from the repo and
-changes nothing.
+changes nothing. A run without layer flags reuses the layers of the last run
+(kept in `~/.config/dotfiles/install-flags`).
 
 ## Claude Code
 
@@ -20,9 +21,9 @@ hook entries from earlier versions of this repo are removed. Before each
 merge the live file is copied to `~/.claude/backups/`.
 
 **The plugin marketplace is this checkout.** `claude plugin marketplace add
-<checkout>/claude-plugin` registers it as a directory marketplace, so Claude
-Code reads skills and hooks straight from the repo. The installer runs
-`claude plugin update` after a pull; a new session picks the change up.
+<checkout>/claude-plugin` registers it as a directory marketplace. After you
+edit a skill or hook (or pull), run `install.sh` again (it runs `claude plugin
+update`) and start a new session.
 
 | Plugin | Skills | Hooks |
 |---|---|---|
@@ -31,7 +32,10 @@ Code reads skills and hooks straight from the repo. The installer runs
 
 `install.sh --no-plugin` skips the marketplace: it links the skill folders
 into `~/.claude/skills/` and writes the same hooks into `settings.json` with
-repo paths. Use it where plugins are blocked.
+repo paths. The installer does the same by itself when `claude` is missing or
+refuses the plugins (a managed machine), and says so. In plugin mode, skill
+folders the plugin now provides (links, or real copies made by hand) are moved
+to `~/.claude/backups/skills/` so they do not load twice.
 
 **Optional plugin, not installed:** `egm`
 ([google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model)),
@@ -60,7 +64,8 @@ macOS sleep helpers (`sleep-disabled`, `sleep-enabled`, `sleep-status`) and
 `shell/zsh-keys.zsh` (Emacs line editing). When Oh My Zsh is installed, the
 installer adds zsh-autosuggestions and zsh-syntax-highlighting.
 
-`~/.gitconfig` includes `git/gitconfig` (delta as pager, zdiff3 conflicts).
+`~/.gitconfig` includes `git/gitconfig`: delta as pager and diff filter when it is
+installed (less and cat otherwise), zdiff3 conflicts.
 `git/worktrunk.toml` is linked to `~/.config/worktrunk/config.toml`.
 
 ## Emacs in cmux (`--editor`)
@@ -100,8 +105,11 @@ Left Option is Meta (`mac/ghostty/config`), so `M-x` works; `ESC x` always does.
 
 ## macOS (`--mac`)
 
-- `brew bundle --no-upgrade` on `mac/Brewfile` (cmux, Emacs, uv, node, jq,
-  ripgrep, …). `mac/Brewfile.extras` holds Cursor and snyk; install those by hand.
+- Homebrew: installs the `mac/Brewfile` entries (cmux, Emacs, uv, node, jq,
+  ripgrep, …) whose command or app is missing; each line's comment starts with
+  the command or app path that shows it is there. Tools that came another way
+  (Apple's git, uv's own installer) are left alone, and nothing is upgraded.
+  `mac/Brewfile.extras` holds Cursor and snyk; install those by hand.
 - **Keep-awake:** while any agent in cmux is working, `cmux-sleep-sync` sets
   `pmset disablesleep 1`, so the Mac stays awake with the lid closed. When none
   is working, it turns sleep back on, but only if it turned it off itself. It

@@ -14,8 +14,8 @@ git clone <repo-url> ~/dotfiles
 
 The clone can live anywhere; links point at wherever it is. Needs `git` and
 `sh`. `jq` or `python3` merges JSON (macOS ships `python3` after the developer
-tools prompt). Without `claude` on `PATH`, the plugin step is skipped with a
-note; rerun after installing Claude Code.
+tools prompt). Without `claude` on `PATH`, skills and hooks are linked
+directly; rerun after installing Claude Code to switch to the plugin.
 
 | Flag | Adds |
 |---|---|
@@ -23,9 +23,11 @@ note; rerun after installing Claude Code.
 | `--editor` | Emacs config at `~/.emacs.d`, the `e` command, language servers (basedpyright, TypeScript, Bash) |
 | `--mac` | Homebrew bundle (cmux, Emacs, uv, …), keep-awake for cmux agents, Ghostty config, the pmset sudoers rule |
 | `--cursor` | Emacs-style Cursor keybindings |
-| `--no-plugin` | skills and hooks without the plugin marketplace (links and `settings.json` hooks) |
+| `--no-plugin` | skills and hooks without the plugin marketplace (links and `settings.json` hooks); also the automatic fallback when `claude` is missing or refuses plugins |
 | `--check` | change nothing; list what differs from the repo, exit 1 if anything does |
 
+A run without layer flags reuses the layers of the last run, so a plain
+`install.sh` or `install.sh --check` covers everything this machine has.
 Existing files are moved aside as `<file>.bak-<timestamp>` before a link
 replaces them; `settings.json` backups go to `~/.claude/backups/`.
 
