@@ -4,3 +4,8 @@
 # Left Option sends Meta, so Emacs keys like M-x and M-. work in terminal Emacs.
 # Right Option still types special characters (ą, ę, ł on a Polish layout).
 macos-option-as-alt = left
+
+# Block cursor everywhere. Shell integration would switch it to a bar at the
+# prompt, so that one feature is turned off (the other features stay on).
+cursor-style = block
+shell-integration-features = no-cursor
