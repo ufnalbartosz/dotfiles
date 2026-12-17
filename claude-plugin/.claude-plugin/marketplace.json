@@ -1,7 +1,9 @@
 {
   "name": "dotfiles",
   "description": "Personal agent harness: hooks and skills from the dotfiles repo",
-  "owner": { "name": "dotfiles" },
+  "owner": {
+    "name": "dotfiles"
+  },
   "plugins": [
     {
       "name": "core",
@@ -11,7 +13,7 @@
     {
       "name": "cmux",
       "source": "./plugins/cmux",
-      "description": "cmux session skills: link-sessions and rename-sessions"
+      "description": "cmux session skills (link-sessions, rename-sessions) and keep-awake hooks for cmux-sleep-sync"
     }
   ]
 }

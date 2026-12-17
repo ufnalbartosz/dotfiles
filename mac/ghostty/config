@@ -1,0 +1,6 @@
+# Ghostty settings that cmux also reads (install.sh --mac links this file to
+# ~/.config/ghostty/config).
+#
+# Left Option sends Meta, so Emacs keys like M-x and M-. work in terminal Emacs.
+# Right Option still types special characters (ą, ę, ł on a Polish layout).
+macos-option-as-alt = left

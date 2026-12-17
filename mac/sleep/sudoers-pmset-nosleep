@@ -1,0 +1,17 @@
+# Installed to /etc/sudoers.d/pmset-nosleep (owner root:wheel, mode 0440) by
+# `install.sh --mac`, which replaces __USER__ with your user name, checks the
+# result with `visudo -c -f` and installs it with `sudo install`.
+#
+# Uninstall with:  sudo rm /etc/sudoers.d/pmset-nosleep
+#
+# Why 'install' and not 'cp': sudo ignores any drop-in file that isn't owned by
+# root or that is group/world-writable, and install sets mode, owner, and group
+# in the same step. The filename must contain no '.' and not end in '~', or sudo
+# skips it silently.
+#
+# Lets cmux-sleep-sync (and the sleep-disabled / sleep-enabled helpers) toggle
+# sleep without a password prompt.
+#
+# Scoped to these two exact command lines. No wildcards, so it cannot be used
+# to change any other pmset setting.
+__USER__ ALL=(root) NOPASSWD: /usr/bin/pmset -b disablesleep 1, /usr/bin/pmset -b disablesleep 0

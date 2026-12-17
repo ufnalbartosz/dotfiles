@@ -125,14 +125,16 @@ json_tool() {
     if has jq; then echo jq; elif has python3; then echo python3; else echo none; fi
 }
 
-# merge_settings <tool> <live> <repo> <plugin|noplugin> <core plugin root>
+# merge_settings <tool> <live> <repo> <plugin|noplugin> <plugins dir>
 # Print the live settings with the repo's owned keys merged in: objects merge with
 # the repo winning, permissions.allow is the ordered union, legacy hook entries and
-# dead MCP servers are removed. noplugin also adds the core hooks with repo paths.
+# dead MCP servers are removed. noplugin also adds the core and cmux plugin hooks
+# with repo paths.
 merge_settings() {
     if [ "$1" = jq ]; then
-        jq --slurpfile repo "$3" --slurpfile hooks "$5/hooks/hooks.json" \
-            --arg mode "$4" --arg root "$5" "$JQ_MERGE" "$2"
+        jq --slurpfile repo "$3" --slurpfile core "$5/core/hooks/hooks.json" \
+            --slurpfile cmux "$5/cmux/hooks/hooks.json" \
+            --arg mode "$4" --arg plugins "$5" "$JQ_MERGE" "$2"
     else
         python3 -c "$PY_MERGE" "$2" "$3" "$4" "$5"
     fi
@@ -142,7 +144,7 @@ JQ_MERGE='
 def uniq: reduce .[] as $x ([]; if any(.[]; . == $x) then . else . + [$x] end);
 def legacy: (.command // "") as $c
   | ($c | contains("/.claude/hooks/"))
-    or ($mode == "plugin" and ($c | contains("/claude-plugin/plugins/core/hooks/")));
+    or ($mode == "plugin" and ($c | contains("/claude-plugin/plugins/")));
 ($repo[0] | del(.hooks)
   | if $mode == "noplugin" then del(.enabledPlugins["core@dotfiles"], .enabledPlugins["cmux@dotfiles"]) else . end) as $r
 | . as $live
@@ -155,8 +157,10 @@ def legacy: (.command // "") as $c
   else . end
 | if $mode == "noplugin" then
     del(.enabledPlugins["core@dotfiles"], .enabledPlugins["cmux@dotfiles"])
-    | reduce (($hooks[0].hooks
-               | walk(if type == "string" then gsub("\\$\\{CLAUDE_PLUGIN_ROOT\\}"; $root) else . end))
+    | reduce ([["core", $core[0]], ["cmux", $cmux[0]]][] as [$name, $file]
+              | ($plugins + "/" + $name) as $root
+              | $file.hooks
+              | walk(if type == "string" then gsub("\\$\\{CLAUDE_PLUGIN_ROOT\\}"; $root) else . end)
               | to_entries[]) as $e (.;
         reduce $e.value[] as $g (.;
           if any(.hooks[$e.key][]?.hooks[]?; .command == $g.hooks[0].command) then .
@@ -173,7 +177,7 @@ def legacy: (.command // "") as $c
 PY_MERGE='
 import json, sys
 
-live_path, repo_path, mode, root = sys.argv[1:5]
+live_path, repo_path, mode, plugins = sys.argv[1:5]
 OURS = ("core@dotfiles", "cmux@dotfiles")
 
 
@@ -196,7 +200,7 @@ def merge(a, b):
 
 def legacy(cmd):
     return "/.claude/hooks/" in cmd or (
-        mode == "plugin" and "/claude-plugin/plugins/core/hooks/" in cmd
+        mode == "plugin" and "/claude-plugin/plugins/" in cmd
     )
 
 
@@ -228,10 +232,13 @@ if isinstance(hooks, dict):
 if mode == "noplugin":
     for k in OURS:
         out.get("enabledPlugins", {}).pop(k, None)
-    with open(root + "/hooks/hooks.json") as f:
-        add = json.loads(f.read().replace("${CLAUDE_PLUGIN_ROOT}", root))["hooks"]
+    add = []
+    for name in ("core", "cmux"):
+        root = plugins + "/" + name
+        with open(root + "/hooks/hooks.json") as f:
+            add.extend(json.loads(f.read().replace("${CLAUDE_PLUGIN_ROOT}", root))["hooks"].items())
     hooks = out.setdefault("hooks", {})
-    for event, groups in add.items():
+    for event, groups in add:
         for group in groups:
             cmd = group["hooks"][0]["command"]
             present = any(
@@ -292,7 +299,7 @@ claude_settings() {
     [ -f "$live" ] || echo '{}' >"$work/live.json"
     [ -f "$live" ] && cp "$live" "$work/live.json"
     if ! merge_settings "$tool" "$work/live.json" "$DOTFILES/claude/settings.json" "$mode" \
-        "$DOTFILES/claude-plugin/plugins/core" >"$work/merged.json"; then
+        "$DOTFILES/claude-plugin/plugins" >"$work/merged.json"; then
         note "could not merge $live (invalid JSON?); left unchanged"
         rm -rf "$work"
         return 0
@@ -458,8 +465,54 @@ layer_editor() {
     lsp_server typescript-language-server npm npm install -g typescript-language-server typescript
     lsp_server bash-language-server npm npm install -g bash-language-server
 }
-layer_mac() { note "--mac: not implemented yet"; }
-layer_cursor() { note "--cursor: not implemented yet"; }
+# sudoers_rule: let cmux-sleep-sync run `pmset -b disablesleep 0|1` without a password.
+# Needs sudo, so it runs only from a terminal; otherwise it says how.
+sudoers_rule() {
+    dest=${DOTFILES_SUDOERS:-/etc/sudoers.d/pmset-nosleep}
+    [ -e "$dest" ] && return 0
+    change "install the keep-awake sudoers rule at $dest" || return 0
+    if [ ! -t 0 ]; then
+        note "keep-awake needs a sudoers rule: rerun ./install.sh --mac in a terminal (it renders"
+        note "mac/sleep/sudoers-pmset-nosleep for $(id -un) and runs sudo install -m 0440 -o root -g wheel)"
+        return 0
+    fi
+    rendered=$(mktemp)
+    sed "s/^__USER__ /$(id -un) /" "$DOTFILES/mac/sleep/sudoers-pmset-nosleep" >"$rendered"
+    if ! visudo -c -f "$rendered" >/dev/null 2>&1; then
+        note "the rendered sudoers rule failed visudo -c; not installed"
+    elif sudo install -m 0440 -o root -g wheel "$rendered" "$dest"; then
+        say "installed $dest"
+    else
+        note "sudo install failed; keep-awake will log pmset errors until the rule is in place"
+    fi
+    rm -f "$rendered"
+}
+
+layer_mac() {
+    if [ "$(uname)" != Darwin ]; then
+        note "--mac: not macOS, skipped"
+        return 0
+    fi
+    if ! has brew; then
+        note "Homebrew not found: install it from https://brew.sh, then rerun --mac"
+    elif ! brew bundle check --file "$DOTFILES/mac/Brewfile" >/dev/null 2>&1; then
+        if change "brew bundle mac/Brewfile"; then
+            brew bundle --file "$DOTFILES/mac/Brewfile" --no-upgrade || note "brew bundle failed"
+        fi
+    fi
+    link "$DOTFILES/mac/cmux/cmux-sleep-sync" "$HOME/.local/bin/cmux-sleep-sync"
+    link "$DOTFILES/mac/ghostty/config" "$CONFIG/ghostty/config"
+    sudoers_rule
+}
+
+layer_cursor() {
+    if [ "$(uname)" = Darwin ]; then
+        cursor_user="$HOME/Library/Application Support/Cursor/User"
+    else
+        cursor_user="$CONFIG/Cursor/User"
+    fi
+    link "$DOTFILES/mac/cursor/keybindings.json" "$cursor_user/keybindings.json"
+}
 
 # ---------------------------------------------------------------- main
 

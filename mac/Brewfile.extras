@@ -1,0 +1,7 @@
+# Optional Homebrew packages: brew bundle --file mac/Brewfile.extras
+
+# Editors
+cask "cursor"      # Cursor IDE (install.sh --cursor links its keybindings)
+
+# Security
+brew "snyk-cli"    # Security scanning CLI / MCP server

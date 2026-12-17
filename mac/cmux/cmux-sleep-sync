@@ -1,24 +1,25 @@
 #!/usr/bin/env bash
-# Keep the Mac awake (lid closed included) while any cmux agent is running.
+# Keep the Mac awake (lid closed included) while any cmux agent is working.
 #
-# Fired by the cmux automation rule in cmux/automations.json on agent and
-# program-status events. Asks cmux whether any workspace in any window has
-# `any_agent_running`, then sets `pmset disablesleep` to match.
+# Fired by the keep-awake hooks of the dotfiles `cmux` Claude plugin (prompt
+# submitted, turn finished, session ended). Asks cmux 2 how many agents are
+# working (`cmux agent list`), then sets `pmset disablesleep` to match.
 #
 # Ownership: this script only re-enables sleep that it disabled itself
-# (tracked by a marker file). A manual `sleep-disabled` or a running `ccs`
-# session is never undone here.
+# (tracked by a marker file). A manual `sleep-disabled` is never undone here.
 #
 # Needs the passwordless sudoers rule for `pmset -b disablesleep 0|1`
-# (see README). Without it, the pmset call fails and the failure is logged.
+# (install.sh --mac installs it). Without it, the pmset call fails and the
+# failure is logged.
 #
 # Usage: cmux-sleep-sync [--dry-run]
+# Test overrides: CMUX_SLEEP_SYNC_CMUX, CMUX_SLEEP_SYNC_PMSET, CMUX_SLEEP_SYNC_JQ.
 
 set -euo pipefail
 
-CMUX="${CMUX_BUNDLED_CLI_PATH:-/Applications/cmux.app/Contents/Resources/bin/cmux}"
-JQ=/usr/bin/jq
-PMSET=/usr/bin/pmset
+CMUX="${CMUX_SLEEP_SYNC_CMUX:-${CMUX_TUI_CLI:-/Applications/cmux.app/Contents/Resources/bin/cmux}}"
+JQ="${CMUX_SLEEP_SYNC_JQ:-/usr/bin/jq}"
+PMSET="${CMUX_SLEEP_SYNC_PMSET:-/usr/bin/pmset}"
 STATE_DIR="$HOME/.local/state/cmux-sleep-sync"
 MARKER="$STATE_DIR/owned"
 LOCK="$STATE_DIR/lock"
@@ -48,29 +49,13 @@ trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
 
 (( dry_run )) || sleep "$SETTLE_SECONDS"
 
-# Count workspaces, across all windows, that have an agent running.
-running=0
-while IFS= read -r window; do
-  [[ -n "$window" ]] || continue
-  while IFS= read -r ws; do
-    [[ -n "$ws" ]] || continue
-    if [[ "$("$CMUX" workspace status --window "$window" --workspace "$ws" --json 2>/dev/null |
-      "$JQ" -r '.signals.any_agent_running // false')" == "true" ]]; then
-      running=$((running + 1))
-    fi
-  done < <("$CMUX" workspace list --window "$window" --json 2>/dev/null | "$JQ" -r '.workspaces[].id')
-done < <("$CMUX" list-windows --json 2>/dev/null | "$JQ" -r '.[].id')
+# Count agents, in every cmux session, that are working right now.
+running="$("$CMUX" agent list --all-sessions --json 2>/dev/null |
+  "$JQ" '[.[]? | select(.status == "working")] | length' 2>/dev/null)"
+running="${running:-0}"
 
 current="$("$PMSET" -g | awk '/SleepDisabled/ {print $2}')"
 current="${current:-0}"
-
-# True when a tmux session started by `ccs` (tagged @ccs=1) is still alive.
-ccs_sessions_live() {
-  local tmux_bin
-  tmux_bin="$(command -v tmux || echo /opt/homebrew/bin/tmux)"
-  [[ -x "$tmux_bin" ]] || return 1
-  "$tmux_bin" list-sessions -F '#{@ccs}' 2>/dev/null | grep -qx 1
-}
 
 set_sleep_disabled() {
   local value="$1"
@@ -88,14 +73,11 @@ set_sleep_disabled() {
 if (( running > 0 )); then
   if [[ "$current" != "1" ]]; then
     if set_sleep_disabled 1; then
-      (( dry_run )) || { touch "$MARKER"; log "disabled sleep ($running workspace(s) running)"; }
+      (( dry_run )) || { touch "$MARKER"; log "disabled sleep ($running agent(s) working)"; }
     fi
   fi
 elif [[ -e "$MARKER" ]]; then
-  if ccs_sessions_live; then
-    # A ccs tmux session still wants the Mac awake; ccs restores sleep itself.
-    (( dry_run )) || { rm -f "$MARKER"; log "left sleep disabled for running ccs session(s)"; }
-  elif [[ "$current" == "1" ]]; then
+  if [[ "$current" == "1" ]]; then
     if set_sleep_disabled 0; then
       (( dry_run )) || { rm -f "$MARKER"; log "enabled sleep (no agents running)"; }
     fi

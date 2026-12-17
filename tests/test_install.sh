@@ -140,6 +140,34 @@ command -v bash-language-server >/dev/null 2>&1 ||
     assert_contains "$log" "npm install -g bash-language-server" "installs bash-language-server with npm"
 rm "$tmp/stub/uv" "$tmp/stub/npm"
 
+# --- --cursor: keybindings linked into Cursor's user dir (a path with a space on macOS) ---
+fresh_home cursor
+install --cursor >/dev/null 2>&1
+if [ "$(uname)" = Darwin ]; then cursor_dir="$HOME/Library/Application Support/Cursor/User"; else cursor_dir="$HOME/.config/Cursor/User"; fi
+assert_link "$cursor_dir/keybindings.json" "$REPO/mac/cursor/keybindings.json"
+
+# --- --mac: Homebrew bundle, links, sudoers rule never installed without a terminal ---
+if [ "$(uname)" = Darwin ]; then
+    fresh_home mac
+    for tool in brew sudo; do
+        printf '#!/bin/sh\necho "%s $*" >>"$STUB_LOG"\n' "$tool" >"$tmp/stub/$tool"
+        chmod +x "$tmp/stub/$tool"
+    done
+    printf '#!/bin/sh\necho "brew $*" >>"$STUB_LOG"\n[ "$1 $2" != "bundle check" ]\n' >"$tmp/stub/brew"
+    out=$(DOTFILES_SUDOERS="$tmp/no-such-sudoers" install --mac 2>&1 </dev/null)
+    log=$(cat "$STUB_LOG")
+    assert_contains "$log" "brew bundle --file $REPO/mac/Brewfile --no-upgrade" "brew bundle from mac/Brewfile"
+    assert_link "$HOME/.local/bin/cmux-sleep-sync" "$REPO/mac/cmux/cmux-sleep-sync"
+    assert_link "$HOME/.config/ghostty/config" "$REPO/mac/ghostty/config"
+    assert_eq 0 "$(printf '%s\n' "$log" | grep -c '^sudo')" "sudo not run without a terminal"
+    assert_contains "$out" "sudo install -m 0440" "prints the sudoers command instead"
+    rm "$tmp/stub/brew" "$tmp/stub/sudo"
+fi
+
+# --- --no-plugin also merges the cmux plugin's keep-awake hooks ---
+assert_contains "$(HOME="$tmp/home noplugin" jq -c '[.hooks.UserPromptSubmit[]?.hooks[].command]' "$tmp/home noplugin/.claude/settings.json")" \
+    "$REPO/claude-plugin/plugins/cmux/hooks/keep-awake.sh" "keep-awake hook merged without the plugin"
+
 # --- the zsh entry point loads the tools ---
 if command -v zsh >/dev/null 2>&1; then
     assert_eq "fif" "$(zsh -fc "source '$REPO/shell/init.zsh'; whence -w fif | cut -d: -f1")" "init.zsh defines fif"
