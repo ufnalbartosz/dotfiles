@@ -117,6 +117,29 @@ assert_eq 'null' "$(settings '.enabledPlugins["core@dotfiles"]')" "core plugin n
 install --no-plugin >/dev/null 2>&1
 assert_eq 1 "$(settings '[.hooks.PostToolUse[].hooks[].command] | length')" "hook not duplicated on re-run"
 
+# --- --editor: Emacs config and `e` linked, old package caches kept, servers installed ---
+# Runs from a copy of the repo: keeping caches writes into <repo>/emacs.
+cp -R "$REPO" "$tmp/repo"
+copy=$(cd "$tmp/repo" && pwd -P)
+fresh_home editor
+mkdir -p "$HOME/.emacs.d/elpa/somepkg"
+echo "(old)" >"$HOME/.emacs.d/init.el"
+for tool in uv npm; do
+    printf '#!/bin/sh\necho "%s $*" >>"$STUB_LOG"\n' "$tool" >"$tmp/stub/$tool"
+    chmod +x "$tmp/stub/$tool"
+done
+sh "$copy/install.sh" --editor >/dev/null 2>&1
+assert_link "$HOME/.emacs.d" "$copy/emacs"
+assert_link "$HOME/.local/bin/e" "$copy/bin/e"
+assert_eq "(old)" "$(cat "$HOME"/.emacs.d.bak-*/init.el)" "old ~/.emacs.d backed up"
+[ -d "$copy/emacs/elpa/somepkg" ] && pass "installed packages carried over" || fail "installed packages carried over"
+log=$(cat "$STUB_LOG")
+command -v basedpyright-langserver >/dev/null 2>&1 ||
+    assert_contains "$log" "uv tool install basedpyright" "installs basedpyright with uv"
+command -v bash-language-server >/dev/null 2>&1 ||
+    assert_contains "$log" "npm install -g bash-language-server" "installs bash-language-server with npm"
+rm "$tmp/stub/uv" "$tmp/stub/npm"
+
 # --- the zsh entry point loads the tools ---
 if command -v zsh >/dev/null 2>&1; then
     assert_eq "fif" "$(zsh -fc "source '$REPO/shell/init.zsh'; whence -w fif | cut -d: -f1")" "init.zsh defines fif"

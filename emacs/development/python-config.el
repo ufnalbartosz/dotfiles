@@ -1,17 +1,8 @@
-;; PYTHON CONFIG: Eglot (built-in) + Pyright + Ruff
+;; PYTHON CONFIG: tree-sitter mode, ruff formatting, rainbow delimiters.
 ;;
-;; System dependencies:
-;;   brew install pyright
-;;   uv tool install ruff
-
-;; --- Eglot (built-in LSP client) ---
-(use-package eglot
-  :ensure nil
-  :hook ((python-mode . eglot-ensure)
-         (python-ts-mode . eglot-ensure))
-  :config
-  (add-to-list 'eglot-server-programs
-               '((python-mode python-ts-mode) . ("pyright-langserver" "--stdio"))))
+;; eglot starts from lsp-config.el. Its default server list picks basedpyright
+;; when installed (`uv tool install basedpyright`; adds inlay hints and type
+;; hierarchy), else pyright. ruff formats; it is not used for navigation.
 
 ;; --- Tree-sitter for Python ---
 ;; Remap python-mode to python-ts-mode when tree-sitter grammar is available

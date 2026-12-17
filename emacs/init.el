@@ -11,22 +11,30 @@
 ;; --- Package management (replaces Cask/Pallet) ---
 (require 'package)
 (setq package-archives
-      '(("gnu"   . "https://elpa.gnu.org/packages/")
-        ("melpa" . "https://melpa.org/packages/")))
+      '(("gnu"    . "https://elpa.gnu.org/packages/")
+        ("nongnu" . "https://elpa.nongnu.org/nongnu/")
+        ("melpa"  . "https://melpa.org/packages/")))
 (package-initialize)
 
 (require 'use-package)
 (setq use-package-always-ensure t)
+
+;; Refresh the archive index once, before the first install of a session, so a
+;; stale index never points at a package version that is gone.
+(defvar my/package-index-refreshed nil)
+(advice-add 'package-install :before
+            (lambda (&rest _)
+              (unless my/package-index-refreshed
+                (setq my/package-index-refreshed t)
+                (package-refresh-contents))))
 
 ;; --- GC & startup ---
 (setq gc-cons-threshold 100000000)
 (setq inhibit-startup-message t)
 
 ;; --- Load paths ---
-(add-to-list 'load-path "~/.emacs.d/custom")
-(add-to-list 'load-path "~/.emacs.d/functions")
-(add-to-list 'load-path "~/.emacs.d/development")
-(add-to-list 'load-path "~/.emacs.d/modes")
+(dolist (dir '("custom" "functions" "development" "modes"))
+  (add-to-list 'load-path (expand-file-name dir user-emacs-directory)))
 
 ;; --- Custom subsystem configs ---
 (require 'setup-completion)
@@ -83,8 +91,12 @@
 (use-package treemacs-magit
   :after (treemacs magit))
 
-;; --- Python ---
+;; --- Languages: eglot for every language with a server, tree-sitter, navigation ---
+(require 'lsp-config)
 (require 'python-config)
+
+;; --- cmux: one server per workspace, Claude Code IDE protocol (monet) ---
+(require 'cmux-config)
 
 ;; --- Scroll bars ---
 (defun my-disable-scroll-bars (frame)

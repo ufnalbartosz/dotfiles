@@ -425,7 +425,39 @@ layer_agents() {
 
 # ---------------------------------------------------------------- optional layers
 
-layer_editor() { note "--editor: not implemented yet"; }
+# lsp_server <binary> <tool> <install command...>: install a language server with
+# <tool> unless <binary> is already on PATH.
+lsp_server() {
+    lsp_bin=$1
+    lsp_tool=$2
+    shift 2
+    has "$lsp_bin" && return 0
+    if ! has "$lsp_tool"; then
+        note "$lsp_bin not installed and $lsp_tool not found; skipped"
+        return 0
+    fi
+    change "install $lsp_bin ($*)" || return 0
+    "$@" >/dev/null 2>&1 || note "failed: $*"
+}
+
+layer_editor() {
+    # Replacing a real ~/.emacs.d: keep its downloaded packages (git-ignored in the repo)
+    # so the first start does not fetch everything again.
+    if [ "$CHECK" = 0 ] && [ -d "$HOME/.emacs.d" ] && [ ! -L "$HOME/.emacs.d" ]; then
+        for cache in elpa eln-cache tree-sitter; do
+            if [ -d "$HOME/.emacs.d/$cache" ] && [ ! -e "$DOTFILES/emacs/$cache" ]; then
+                cp -R "$HOME/.emacs.d/$cache" "$DOTFILES/emacs/$cache"
+                say "kept $cache from the old ~/.emacs.d"
+            fi
+        done
+    fi
+    link "$DOTFILES/emacs" "$HOME/.emacs.d"
+    link "$DOTFILES/bin/e" "$HOME/.local/bin/e"
+    has emacs || note "emacs not found: install Emacs 30 or newer (on macOS, --mac installs it)"
+    lsp_server basedpyright-langserver uv uv tool install basedpyright
+    lsp_server typescript-language-server npm npm install -g typescript-language-server typescript
+    lsp_server bash-language-server npm npm install -g bash-language-server
+}
 layer_mac() { note "--mac: not implemented yet"; }
 layer_cursor() { note "--cursor: not implemented yet"; }
 

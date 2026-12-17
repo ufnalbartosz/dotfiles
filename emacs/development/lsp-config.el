@@ -1,0 +1,64 @@
+;; LSP-CONFIG: eglot for every language that has a server on PATH, tree-sitter
+;; grammars, and consult-based navigation.
+;;
+;; Servers (`install.sh --editor` installs the missing ones it can):
+;;   Python      basedpyright (else pyright)   TypeScript/JS  typescript-language-server
+;;   Shell       bash-language-server          C/C++          clangd
+;;
+;; Keys: M-. definition, M-? references, M-, back, C-h . docs at point,
+;;       C-c c s workspace symbols, C-c c i symbols in this file,
+;;       C-c c r rename, C-c c a code actions, C-c c f format.
+
+(require 'eglot)
+
+(defun my/eglot-ensure-if-available ()
+  "Start eglot in this file's buffer when a server for its mode is installed."
+  (when (and buffer-file-name (ignore-errors (eglot--guess-contact)))
+    (eglot-ensure)))
+
+(dolist (hook '(prog-mode-hook yaml-ts-mode-hook))
+  (add-hook hook #'my/eglot-ensure-if-available))
+
+(setq eglot-autoshutdown t
+      eglot-extend-to-xref t)
+
+(define-key eglot-mode-map (kbd "C-c c r") #'eglot-rename)
+(define-key eglot-mode-map (kbd "C-c c a") #'eglot-code-actions)
+(define-key eglot-mode-map (kbd "C-c c f") #'eglot-format-buffer)
+
+;; Tree-sitter grammars, built on first use when a C compiler is available.
+(use-package treesit-auto
+  :custom
+  (treesit-auto-install (and (executable-find "cc") t))
+  :config
+  (treesit-auto-add-to-auto-mode-alist 'all)
+  (global-treesit-auto-mode))
+
+;; Definition and reference lists in the minibuffer, with preview.
+(with-eval-after-load 'consult
+  (setq xref-show-xrefs-function #'consult-xref
+        xref-show-definitions-function #'consult-xref))
+(global-set-key (kbd "C-c c i") #'consult-imenu)
+
+(use-package consult-eglot
+  :after (consult eglot)
+  :bind (:map eglot-mode-map ("C-c c s" . consult-eglot-symbols)))
+
+;; Where am I: file > class > function in the header line.
+(use-package breadcrumb
+  :hook (eglot-managed-mode . breadcrumb-local-mode))
+
+;; Terminal Emacs (cmux split): mouse clicks and scrolling.
+(unless (display-graphic-p)
+  (xterm-mouse-mode 1))
+
+;; Completion popups in a terminal: Emacs 31 draws Corfu's child frames itself;
+;; older versions need corfu-terminal.
+(when (< emacs-major-version 31)
+  (use-package corfu-terminal
+    :after corfu
+    :config
+    (unless (display-graphic-p)
+      (corfu-terminal-mode 1))))
+
+(provide 'lsp-config)
