@@ -130,7 +130,11 @@ check it against the newest cmux: run its "Fixed when" step.
     `cmux-sleep-sync`
     (`claude-plugin/plugins/cmux/hooks/keep-awake.sh`);
   - `cmux-sleep-sync` counts `cmux agent list --all-sessions --json` entries
-    whose status is `working` (`mac/cmux/cmux-sleep-sync`).
+    whose status is `working` (`mac/cmux/cmux-sleep-sync`). Inside an agent
+    session (Chief, acpmux) cmux refuses `--all-sessions` ("agent caller"), so
+    the script falls back to the plain `cmux agent list --json`, which shows
+    only that daemon's agents. Until 2026-12-17 the refusal killed the script
+    silently, so keep-awake did nothing after the 2.0 update.
 - **Ask for:**
   - an `agent-working` (or `agent-status-changed`) event and a
     `terminal-closed` event;
