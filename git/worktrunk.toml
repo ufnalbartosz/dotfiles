@@ -1,6 +1,3 @@
-post-start = "python3 $HOME/.local/bin/update-workspace.py"
-post-remove = "python3 $HOME/.local/bin/update-workspace.py"
-
 # Carry an untracked CLAUDE.md into every new worktree, in any repo.
 # Copies only when: the new worktree doesn't already have one (so tracked
 # CLAUDE.md, already checked out by git, is left alone) AND the main worktree

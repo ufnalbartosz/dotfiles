@@ -10,17 +10,19 @@
     ]
   },
   "enabledPlugins": {
+    "core@dotfiles": true,
+    "cmux@dotfiles": true,
     "typescript-lsp@claude-plugins-official": true,
+    "pyright-lsp@claude-plugins-official": true,
     "playwright@claude-plugins-official": true,
     "context7@claude-plugins-official": true,
     "github@claude-plugins-official": true,
     "commit-commands@claude-plugins-official": true,
     "feature-dev@claude-plugins-official": true,
-    "claude-api@anthropic-agent-skills": true,
-    "pyright-lsp@claude-plugins-official": true,
     "superpowers@claude-plugins-official": true,
     "claude-code-setup@claude-plugins-official": true,
-    "exa@claude-plugins-official": true
+    "exa@claude-plugins-official": true,
+    "claude-api@anthropic-agent-skills": true
   },
   "extraKnownMarketplaces": {
     "anthropic-agent-skills": {
@@ -30,87 +32,15 @@
       }
     }
   },
+  "cleanupPeriodDays": 90,
   "language": "English",
-  "effortLevel": "high",
-  "modelSettings": {
-    "claude-opus-5-5": {
-      "effortLevel": "high"
-    },
-    "claude-sonnet-5-5": {
-      "effortLevel": "high"
-    }
-  },
   "tui": "fullscreen",
-  "skipWorkflowUsageWarning": true,
-  "agentPushNotifEnabled": true,
   "voice": {
     "enabled": true,
     "mode": "hold"
   },
   "voiceEnabled": true,
-  "enableLsp": true,
-  "hooks": {
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$HOME/.claude/hooks/notify.sh\" 'Claude finished' Glass",
-            "async": true
-          }
-        ]
-      }
-    ],
-    "Notification": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$HOME/.claude/hooks/notify.sh\" 'Claude needs your attention' Ping",
-            "async": true
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Write|Edit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$HOME/.claude/hooks/python-check.sh\"",
-            "timeout": 90,
-            "statusMessage": "ruff + mypy --strict..."
-          }
-        ]
-      }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$HOME/.claude/hooks/precommit-gate.sh\"",
-            "timeout": 300,
-            "statusMessage": "Pre-commit gate: lint + tests..."
-          }
-        ]
-      }
-    ]
-  },
-  "mcpServers": {
-    "ruff": {
-      "command": "uvx",
-      "args": [
-        "mcp-server-analyzer"
-      ]
-    },
-    "pytest": {
-      "command": "uvx",
-      "args": [
-        "mcp-pytest-runner"
-      ]
-    }
-  }
+  "agentPushNotifEnabled": true,
+  "skipWorkflowUsageWarning": true,
+  "enableLsp": true
 }

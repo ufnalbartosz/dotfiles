@@ -1,0 +1,125 @@
+#!/bin/sh
+# Tests for install.sh: the default (agents) layer, --check, --no-plugin, settings merge.
+# Every run uses a throwaway HOME whose path contains a space, and a stub `claude`.
+. "$(dirname "$0")/lib.sh"
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+unset XDG_CONFIG_HOME DOTFILES_JSON ZSH ZSH_CUSTOM
+
+mkdir -p "$tmp/stub"
+cat >"$tmp/stub/claude" <<'EOF'
+#!/bin/sh
+# Stub Claude CLI: log every call; remember the marketplace and installs so the
+# list commands report them the way the real CLI does.
+echo "$*" >>"$STUB_LOG"
+case "$1 $2 $3" in
+    "plugin marketplace add") echo "$4" >"$STUB_LOG.market" ;;
+    "plugin marketplace list") [ -f "$STUB_LOG.market" ] &&
+        printf '[{"name": "dotfiles", "source": "directory", "path": "%s"}]\n' "$(cat "$STUB_LOG.market")" ||
+        echo '[]' ;;
+    "plugin install "*) echo "$3" >>"$STUB_LOG.installed" ;;
+    "plugin list "*) cat "$STUB_LOG.installed" 2>/dev/null ;;
+esac
+exit 0
+EOF
+chmod +x "$tmp/stub/claude"
+PATH="$tmp/stub:$PATH"
+
+# fresh_home <name>: point HOME at a new empty dir (path with a space) and reset the stub log.
+fresh_home() {
+    HOME="$tmp/home $1"
+    mkdir -p "$HOME"
+    STUB_LOG="$tmp/claude-$1.log"
+    export HOME STUB_LOG
+}
+
+install() { sh "$REPO/install.sh" "$@"; }
+
+settings() { jq -c "$1" "$HOME/.claude/settings.json"; }
+
+# --- fresh machine ---
+fresh_home fresh
+install >/dev/null 2>&1
+assert_eq 0 $? "fresh install exits 0"
+assert_link "$HOME/.claude/CLAUDE.md" "$REPO/AGENTS.md"
+assert_link "$HOME/.claude/rules/python.md" "$REPO/claude/rules/python.md"
+assert_link "$HOME/.config/worktrunk/config.toml" "$REPO/git/worktrunk.toml"
+assert_link "$HOME/.vimrc" "$REPO/vim/vimrc"
+assert_link "$HOME/.tmux.conf" "$REPO/tmux/tmux.conf"
+log=$(cat "$STUB_LOG")
+assert_contains "$log" "plugin marketplace add $REPO/claude-plugin" "registers the marketplace"
+assert_contains "$log" "plugin install core@dotfiles" "installs core"
+assert_contains "$log" "plugin install cmux@dotfiles" "installs cmux"
+assert_eq 90 "$(settings .cleanupPeriodDays)" "cleanupPeriodDays merged"
+assert_contains "$(git config --file "$HOME/.gitconfig" --get-all include.path)" "$REPO/git/gitconfig" "gitconfig include added"
+assert_eq 1 "$(grep -c 'shell/init.zsh' "$HOME/.zshrc")" ".zshrc sources init.zsh"
+
+# --- second run is a no-op and --check agrees ---
+install >/dev/null 2>&1
+assert_eq 1 "$(grep -c 'shell/init.zsh' "$HOME/.zshrc")" ".zshrc line not duplicated"
+assert_eq 1 "$(git config --file "$HOME/.gitconfig" --get-all include.path | grep -c dotfiles)" "include not duplicated"
+out=$(install --check 2>&1)
+assert_eq 0 $? "--check exits 0 when in sync"
+
+# --- drift: missing link, dangling link into the repo ---
+rm "$HOME/.vimrc"
+mkdir -p "$HOME/.claude/skills"
+ln -s "$REPO/claude/skills/gone" "$HOME/.claude/skills/gone"
+out=$(install --check 2>&1)
+assert_eq 1 $? "--check exits 1 on drift"
+assert_contains "$out" "would link $HOME/.vimrc" "--check names the missing link"
+assert_contains "$out" "would remove dangling link $HOME/.claude/skills/gone" "--check names the dangling link"
+[ -L "$HOME/.claude/skills/gone" ] && pass "--check changes nothing" || fail "--check changes nothing"
+install >/dev/null 2>&1
+[ -L "$HOME/.claude/skills/gone" ] && fail "dangling link removed" || pass "dangling link removed"
+assert_link "$HOME/.vimrc" "$REPO/vim/vimrc"
+
+# --- live settings written by Claude/cmux survive; legacy entries go ---
+seed='{"model":"x","hooks":{"Stop":[{"hooks":[{"type":"command","command":"cmux-hook"}]},{"hooks":[{"type":"command","command":"\"$HOME/.claude/hooks/notify.sh\" done"}]}],"PostToolUse":[{"matcher":"Write|Edit","hooks":[{"type":"command","command":"\"$HOME/.claude/hooks/python-check.sh\""}]}]},"permissions":{"allow":["Bash(ls:*)","WebSearch"]},"mcpServers":{"ruff":{},"pytest":{}}}'
+for tool in jq python3; do
+    fresh_home "merge-$tool"
+    mkdir -p "$HOME/.claude"
+    printf '%s\n' "$seed" >"$HOME/.claude/settings.json"
+    DOTFILES_JSON=$tool install >/dev/null 2>&1
+    assert_eq '"x"' "$(settings .model)" "[$tool] model kept"
+    assert_eq '["cmux-hook"]' "$(settings '[.hooks[][].hooks[].command]')" "[$tool] cmux hook kept, legacy hooks removed"
+    assert_eq '["Bash(ls:*)","WebSearch","WebFetch"]' "$(settings .permissions.allow)" "[$tool] allow is the ordered union"
+    assert_eq 'null' "$(settings .mcpServers)" "[$tool] dead mcpServers removed"
+    assert_eq 'true' "$(settings '.enabledPlugins["core@dotfiles"]')" "[$tool] core plugin enabled"
+done
+
+# --- a real file at a link target is backed up, never lost ---
+fresh_home backup
+mkdir -p "$HOME/.claude"
+echo "my own notes" >"$HOME/.claude/CLAUDE.md"
+install >/dev/null 2>&1
+assert_link "$HOME/.claude/CLAUDE.md" "$REPO/AGENTS.md"
+assert_eq "my own notes" "$(cat "$HOME/.claude"/CLAUDE.md.bak-*)" "backup keeps the old content"
+
+# --- old setup.sh lines in .zshrc are replaced by the one init.zsh line ---
+fresh_home zshrc
+printf '%s\n' 'export FOO=1' '' '# Dotfiles zsh keymap: Emacs line editing' \
+    "[ -f \"$REPO/shell/zsh-keys.zsh\" ] && source \"$REPO/shell/zsh-keys.zsh\"" >"$HOME/.zshrc"
+install >/dev/null 2>&1
+assert_eq 0 "$(grep -c 'zsh-keys.zsh' "$HOME/.zshrc")" "old source line removed"
+assert_eq 0 "$(grep -c '^# Dotfiles ' "$HOME/.zshrc")" "old comment removed"
+assert_eq 1 "$(grep -c '^export FOO=1$' "$HOME/.zshrc")" "user lines kept"
+
+# --- --no-plugin links skills and merges hooks with repo paths ---
+fresh_home noplugin
+install --no-plugin >/dev/null 2>&1
+assert_link "$HOME/.claude/skills/karpathy-guidelines" "$REPO/claude-plugin/plugins/core/skills/karpathy-guidelines"
+assert_link "$HOME/.claude/skills/link-sessions" "$REPO/claude-plugin/plugins/cmux/skills/link-sessions"
+assert_contains "$(settings '[.hooks.PostToolUse[].hooks[].command]')" "$REPO/claude-plugin/plugins/core/hooks/python-check.sh" "python-check hook merged"
+assert_eq 'null' "$(settings '.enabledPlugins["core@dotfiles"]')" "core plugin not enabled without the marketplace"
+[ -s "$STUB_LOG" ] && fail "--no-plugin does not call claude" || pass "--no-plugin does not call claude"
+install --no-plugin >/dev/null 2>&1
+assert_eq 1 "$(settings '[.hooks.PostToolUse[].hooks[].command] | length')" "hook not duplicated on re-run"
+
+# --- the zsh entry point loads the tools ---
+if command -v zsh >/dev/null 2>&1; then
+    assert_eq "fif" "$(zsh -fc "source '$REPO/shell/init.zsh'; whence -w fif | cut -d: -f1")" "init.zsh defines fif"
+fi
+
+done_testing
