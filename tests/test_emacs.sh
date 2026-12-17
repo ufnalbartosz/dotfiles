@@ -2,6 +2,7 @@
 # Tests for the Emacs config: it loads, names its server after the cmux workspace,
 # and eglot navigates Python across files. Skipped when Emacs is not installed.
 # Reuses packages from ~/.emacs.d when present so it does not download them all.
+# shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
 
 if ! command -v emacs >/dev/null 2>&1; then

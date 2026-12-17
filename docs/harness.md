@@ -1,0 +1,114 @@
+# How the harness loads
+
+What `install.sh` puts where, and how each tool picks it up. The installer is
+safe to rerun; `install.sh --check` lists what differs from the repo and
+changes nothing.
+
+## Claude Code
+
+| Piece | Repo | Live | Loads |
+|---|---|---|---|
+| Global instructions | `AGENTS.md` | `~/.claude/CLAUDE.md` (symlink) | every session |
+| Python conventions | `claude/rules/python.md` | `~/.claude/rules/python.md` (symlink) | when a session touches `*.py`, `pyproject.toml` or `uv.lock` |
+| Settings | `claude/settings.json` | merged into `~/.claude/settings.json` | every session |
+| Skills and hooks | `claude-plugin/` | `dotfiles` marketplace, plugins `core` and `cmux` | every session |
+
+**Settings are merged, not linked.** Claude Code writes to `settings.json`
+too, so the installer merges only the keys the repo sets: objects merge with
+the repo winning, `permissions.allow` keeps every entry from both, and old
+hook entries from earlier versions of this repo are removed. Before each
+merge the live file is copied to `~/.claude/backups/`.
+
+**The plugin marketplace is this checkout.** `claude plugin marketplace add
+<checkout>/claude-plugin` registers it as a directory marketplace, so Claude
+Code reads skills and hooks straight from the repo. The installer runs
+`claude plugin update` after a pull; a new session picks the change up.
+
+| Plugin | Skills | Hooks |
+|---|---|---|
+| `core` | `karpathy-guidelines`, `asd-ste100`, `rewriting-git-history`, `dotfiles` | `python-check.sh` after Write/Edit (ruff + mypy --strict on `.py` files); `precommit-gate.sh` before `git commit` (the repo's pre-commit hooks) |
+| `cmux` | `link-sessions`, `rename-sessions` | `keep-awake.sh` on prompt, stop and session end (runs `cmux-sleep-sync` when `--mac` linked it) |
+
+`install.sh --no-plugin` skips the marketplace: it links the skill folders
+into `~/.claude/skills/` and writes the same hooks into `settings.json` with
+repo paths. Use it where plugins are blocked.
+
+**Optional plugin, not installed:** `egm`
+([google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model)),
+a spec-first design review: a full-context "elephant" agent drafts a spec and
+fresh-context "goldfish" subagents review it for unstated assumptions. For
+design-heavy features, not small fixes; it overlaps with `superpowers`
+planning. To add it:
+
+```sh
+claude plugin marketplace add google/elephant-goldfish-model && claude plugin install egm@egm
+```
+
+**Drift:** run `install.sh --check`, or ask Claude to "check dotfiles drift"
+(the `dotfiles` skill). For each line it decides which side is right, then
+commits or reapplies.
+
+## Codex
+
+When `~/.codex` exists, `AGENTS.md` is also linked to `~/.codex/AGENTS.md`.
+
+## zsh and git
+
+`~/.zshrc` gets one line that sources `shell/init.zsh`. That file adds
+`~/.local/bin` to `PATH`, loads `shell/terminal-tools.zsh` (`fif`, `p`), the
+macOS sleep helpers (`sleep-disabled`, `sleep-enabled`, `sleep-status`) and
+`shell/zsh-keys.zsh` (Emacs line editing). When Oh My Zsh is installed, the
+installer adds zsh-autosuggestions and zsh-syntax-highlighting.
+
+`~/.gitconfig` includes `git/gitconfig` (delta as pager, zdiff3 conflicts).
+`git/worktrunk.toml` is linked to `~/.config/worktrunk/config.toml`.
+
+## Emacs in cmux (`--editor`)
+
+`emacs/` is linked to `~/.emacs.d`; `bin/e` to `~/.local/bin/e`. The config
+needs Emacs 30 or newer. eglot starts a language server for each project
+file: basedpyright (or pyright) for Python, typescript-language-server,
+bash-language-server. `--editor` installs the missing ones.
+
+**`e path:line`** opens a file in the Emacs of the current cmux workspace.
+Each workspace's Emacs runs a server named `cmux-<workspace id>`; when none
+runs yet, `e` starts Emacs in a split on the right. It also takes
+`path:line:col`, `+line path` and `file://` URLs. PDFs, images and HTML go to
+the system opener. Outside cmux it opens Emacs in the current terminal.
+
+**Claude drives Emacs through monet.** Opening a project file starts an IDE
+server for that project. In the Claude pane, run `/ide` and pick
+"Emacs (<project>)". Claude can then open files, show diffs in Emacs (`y`
+accepts, `q` rejects), and read the selection and diagnostics.
+
+**⌘-click in cmux 2:** the settings that pick the editor for ⌘-click on a
+file path (`files.textEditor`, `editor.default`) take only GUI apps, and only
+you can set them (Settings → Files). Use `e path:line` for terminal Emacs.
+
+| Keys | Where | Does |
+|---|---|---|
+| ⌥⌘←/→/↑/↓ or ⌃⌘H/J/K/L | cmux | move to the pane on that side |
+| ⌥⌘, / ⌥⌘. | cmux | back / forward through focused panes |
+| ⌃⌘1…9 | cmux | jump to pane N |
+| `M-.` / `M-?` / `M-,` | Emacs | definition / references / back |
+| `C-c c r` / `a` / `f` | Emacs | rename / code actions / format |
+| `C-c c i` / `C-c c s` | Emacs | symbols in this file / in the project |
+| `C-c m m` / `C-c m l` | Emacs | send the region to Claude / list monet sessions |
+| `C-c g` / `C-c e` | Emacs | magit / treemacs |
+
+Left Option is Meta (`mac/ghostty/config`), so `M-x` works; `ESC x` always does.
+
+## macOS (`--mac`)
+
+- `brew bundle --no-upgrade` on `mac/Brewfile` (cmux, Emacs, uv, node, jq,
+  ripgrep, …). `mac/Brewfile.extras` holds Cursor and snyk; install those by hand.
+- **Keep-awake:** while any agent in cmux is working, `cmux-sleep-sync` sets
+  `pmset disablesleep 1`, so the Mac stays awake with the lid closed. When none
+  is working, it turns sleep back on, but only if it turned it off itself. It
+  needs the sudoers rule in `mac/sleep/sudoers-pmset-nosleep`; `--mac` installs
+  it when run from a terminal. Log: `~/Library/Logs/cmux-sleep-sync.log`.
+
+## Cursor (`--cursor`)
+
+Links the Emacs-style keybindings `mac/cursor/keybindings.json` into Cursor's
+user folder. The table is in `mac/cursor/KEYBINDINGS.md`.

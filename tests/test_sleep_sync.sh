@@ -1,12 +1,13 @@
 #!/bin/sh
 # Tests for mac/cmux/cmux-sleep-sync (cmux 2): count working agents, decide the
 # pmset change. Dry-run mode with stub cmux and pmset; never touches real sleep.
+# shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
 
-command -v bash >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || {
+if ! command -v bash >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
     pass "skipped: needs bash and jq"
     done_testing
-}
+fi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

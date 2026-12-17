@@ -1,6 +1,7 @@
 # Shared helpers for tests/test_*.sh. Source it; end each test file with done_testing.
 # shellcheck shell=sh
 
+# shellcheck disable=SC2034 # used by the test files that source this
 REPO=$(cd "$(dirname "$0")/.." && pwd -P)
 failures=0
 

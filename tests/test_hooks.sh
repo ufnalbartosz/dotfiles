@@ -1,5 +1,6 @@
 #!/bin/sh
 # Tests for the core plugin hooks: precommit-gate and python-check.
+# shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
 HOOKS="$REPO/claude-plugin/plugins/core/hooks"
 

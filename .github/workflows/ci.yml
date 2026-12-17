@@ -6,21 +6,17 @@ on:
   pull_request:
 
 jobs:
-  lint:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Shellcheck setup scripts
-        run: shellcheck scripts/*.sh
+      - name: Shellcheck
+        run: shellcheck install.sh bin/e mac/cmux/cmux-sleep-sync claude-plugin/plugins/*/hooks/*.sh tests/*.sh
 
-      - name: Lint Python scripts
-        run: |
-          python3 -m py_compile bin/update-workspace.py scripts/gen-keybindings-doc.py
-          pipx run ruff check bin scripts claude/skills
+      # mac/cursor/keybindings.json is JSON with comments, which Cursor reads.
+      - name: JSON files parse
+        run: git ls-files '*.json' ':!mac/cursor/keybindings.json' | xargs -n1 jq empty
 
-      - name: Validate config files
-        run: python3 scripts/check-configs.py
-
-      - name: Test dotfiles-drift checker
-        run: bash claude/skills/dotfiles-drift/test.sh
+      - name: Tests
+        run: sh tests/run.sh

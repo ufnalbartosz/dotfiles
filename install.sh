@@ -140,6 +140,7 @@ merge_settings() {
     fi
 }
 
+# shellcheck disable=SC2016 # a jq program, not shell
 JQ_MERGE='
 def uniq: reduce .[] as $x ([]; if any(.[]; . == $x) then . else . + [$x] end);
 def legacy: (.command // "") as $c
@@ -174,6 +175,7 @@ def legacy: (.command // "") as $c
 | if .enabledPlugins == {} then del(.enabledPlugins) else . end
 '
 
+# shellcheck disable=SC2016 # a Python program, not shell
 PY_MERGE='
 import json, sys
 

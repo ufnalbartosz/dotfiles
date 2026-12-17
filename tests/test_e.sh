@@ -1,6 +1,7 @@
 #!/bin/sh
 # Tests for bin/e: argument parsing and routing, in dry-run mode with stub
 # emacsclient and cmux.
+# shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
 
 tmp=$(mktemp -d)
@@ -41,7 +42,7 @@ assert_eq "$tmp/stub/emacsclient -s cmux-ws_test -n +1:1 $tmp/a.py" "$(e_run a.p
 assert_eq "$tmp/stub/emacsclient -s cmux-ws_test -n +1:1 $tmp/x y/a.py" "$(e_run "file://$tmp/x%20y/a.py")" "file:// URL with %20"
 assert_eq "$tmp/stub/emacsclient -s cmux-ws_test -n +5:1 $tmp/a.py" "$(e_run "file://$tmp/a.py#L5")" "file:// URL with #Lline"
 assert_contains "$(e_run doc.pdf)" "open $tmp/doc.pdf" "PDF goes to the system opener"
-[ "$(e_run doc.pdf | grep -c emacsclient)" = 0 ] && pass "PDF does not go to Emacs" || fail "PDF does not go to Emacs"
+assert_eq 0 "$(e_run doc.pdf | grep -c emacsclient)" "PDF does not go to Emacs"
 
 out=$(e_run a.py:10:3)
 assert_eq 0 "$(printf '%s\n' "$out" | grep -c focus)" "no focus change when not run from a terminal"

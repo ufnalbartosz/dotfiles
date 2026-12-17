@@ -1,6 +1,8 @@
 #!/bin/sh
+# shellcheck disable=SC2016 # stub scripts and seeds are literal shell text
 # Tests for install.sh: the default (agents) layer, --check, --no-plugin, settings merge.
 # Every run uses a throwaway HOME whose path contains a space, and a stub `claude`.
+# shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
 
 tmp=$(mktemp -d)
@@ -70,9 +72,9 @@ out=$(install --check 2>&1)
 assert_eq 1 $? "--check exits 1 on drift"
 assert_contains "$out" "would link $HOME/.vimrc" "--check names the missing link"
 assert_contains "$out" "would remove dangling link $HOME/.claude/skills/gone" "--check names the dangling link"
-[ -L "$HOME/.claude/skills/gone" ] && pass "--check changes nothing" || fail "--check changes nothing"
+if [ -L "$HOME/.claude/skills/gone" ]; then pass "--check changes nothing"; else fail "--check changes nothing"; fi
 install >/dev/null 2>&1
-[ -L "$HOME/.claude/skills/gone" ] && fail "dangling link removed" || pass "dangling link removed"
+if [ -L "$HOME/.claude/skills/gone" ]; then fail "dangling link removed"; else pass "dangling link removed"; fi
 assert_link "$HOME/.vimrc" "$REPO/vim/vimrc"
 
 # --- live settings written by Claude/cmux survive; legacy entries go ---
@@ -113,7 +115,7 @@ assert_link "$HOME/.claude/skills/karpathy-guidelines" "$REPO/claude-plugin/plug
 assert_link "$HOME/.claude/skills/link-sessions" "$REPO/claude-plugin/plugins/cmux/skills/link-sessions"
 assert_contains "$(settings '[.hooks.PostToolUse[].hooks[].command]')" "$REPO/claude-plugin/plugins/core/hooks/python-check.sh" "python-check hook merged"
 assert_eq 'null' "$(settings '.enabledPlugins["core@dotfiles"]')" "core plugin not enabled without the marketplace"
-[ -s "$STUB_LOG" ] && fail "--no-plugin does not call claude" || pass "--no-plugin does not call claude"
+if [ -s "$STUB_LOG" ]; then fail "--no-plugin does not call claude"; else pass "--no-plugin does not call claude"; fi
 install --no-plugin >/dev/null 2>&1
 assert_eq 1 "$(settings '[.hooks.PostToolUse[].hooks[].command] | length')" "hook not duplicated on re-run"
 
@@ -132,7 +134,7 @@ sh "$copy/install.sh" --editor >/dev/null 2>&1
 assert_link "$HOME/.emacs.d" "$copy/emacs"
 assert_link "$HOME/.local/bin/e" "$copy/bin/e"
 assert_eq "(old)" "$(cat "$HOME"/.emacs.d.bak-*/init.el)" "old ~/.emacs.d backed up"
-[ -d "$copy/emacs/elpa/somepkg" ] && pass "installed packages carried over" || fail "installed packages carried over"
+if [ -d "$copy/emacs/elpa/somepkg" ]; then pass "installed packages carried over"; else fail "installed packages carried over"; fi
 log=$(cat "$STUB_LOG")
 command -v basedpyright-langserver >/dev/null 2>&1 ||
     assert_contains "$log" "uv tool install basedpyright" "installs basedpyright with uv"

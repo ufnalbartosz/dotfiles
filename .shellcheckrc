@@ -1,0 +1,3 @@
+# Let `# shellcheck source=lib.sh` in tests/ resolve next to the script.
+source-path=SCRIPTDIR
+external-sources=true
