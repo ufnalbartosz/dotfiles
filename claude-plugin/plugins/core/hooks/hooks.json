@@ -1,0 +1,30 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/python-check.sh\"",
+            "timeout": 90,
+            "statusMessage": "ruff + mypy --strict..."
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/precommit-gate.sh\"",
+            "timeout": 300,
+            "statusMessage": "Pre-commit gate: lint + tests..."
+          }
+        ]
+      }
+    ]
+  }
+}

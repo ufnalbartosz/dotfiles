@@ -1,0 +1,17 @@
+{
+  "name": "dotfiles",
+  "description": "Personal agent harness: hooks and skills from the dotfiles repo",
+  "owner": { "name": "dotfiles" },
+  "plugins": [
+    {
+      "name": "core",
+      "source": "./plugins/core",
+      "description": "Python check and pre-commit gate hooks; karpathy-guidelines, asd-ste100, rewriting-git-history and dotfiles skills"
+    },
+    {
+      "name": "cmux",
+      "source": "./plugins/cmux",
+      "description": "cmux session skills: link-sessions and rename-sessions"
+    }
+  ]
+}
