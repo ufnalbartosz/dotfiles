@@ -124,7 +124,9 @@ assert_eq 1 "$(settings '[.hooks.PostToolUse[].hooks[].command] | length')" "hoo
 
 # --- --editor: Emacs config and `e` linked, old package caches kept, servers installed ---
 # Runs from a copy of the repo: keeping caches writes into <repo>/emacs.
+# The checkout may hold its own (git-ignored) caches after a real install: drop them.
 cp -R "$REPO" "$tmp/repo"
+rm -rf "$tmp/repo/emacs/elpa" "$tmp/repo/emacs/eln-cache" "$tmp/repo/emacs/tree-sitter"
 copy=$(cd "$tmp/repo" && pwd -P)
 fresh_home editor
 mkdir -p "$HOME/.emacs.d/elpa/somepkg"
@@ -237,7 +239,16 @@ assert_contains "$out" "cleanupPeriodDays" "--check names the keys that would ch
 fresh_home omz
 mkdir -p "$HOME/.oh-my-zsh/custom/plugins/zsh-autosuggestions" "$HOME/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting"
 printf '%s\n' 'plugins=(git)' >"$HOME/.zshrc"
-PATH="$tmp/stub:$(dirname "$(command -v jq)"):/usr/bin:/bin" sh "$REPO/install.sh" >/dev/null 2>&1
+# A PATH of the system tools minus fzf and gh, which CI runners have in /usr/bin.
+mkdir -p "$tmp/nofzf"
+for dir in "$(dirname "$(command -v jq)")" /usr/bin /bin; do
+    for tool in "$dir"/*; do
+        name=${tool##*/}
+        case $name in fzf | gh) continue ;; esac
+        [ -e "$tmp/nofzf/$name" ] || ln -s "$tool" "$tmp/nofzf/$name"
+    done
+done
+PATH="$tmp/stub:$tmp/nofzf" sh "$REPO/install.sh" >/dev/null 2>&1
 line=$(grep '^plugins=' "$HOME/.zshrc")
 case $line in *" fzf "* | *" gh "*) fail "no fzf or gh plugin without fzf and gh: $line" ;; *) pass "no fzf or gh plugin without fzf and gh" ;; esac
 assert_contains "$line" "zsh-autosuggestions zsh-syntax-highlighting)" "syntax highlighting stays last"
