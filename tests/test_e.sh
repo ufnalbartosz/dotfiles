@@ -13,6 +13,7 @@ tmp=$(cd "$tmp" && pwd -P)
 # Stub emacsclient: `-e t` succeeds only when STUB_ALIVE=1; the getenv query names Emacs's terminal.
 cat >"$tmp/stub/emacsclient" <<'EOF'
 #!/bin/sh
+[ -n "${STUB_ENV_LOG:-}" ] && echo "emacsclient LOGNAME=$LOGNAME USER=$USER" >>"$STUB_ENV_LOG"
 case "$*" in
     *"-e t"*) [ "${STUB_ALIVE:-0}" = 1 ] ;;
     *getenv*) echo '"term_emacs"' ;;
@@ -57,6 +58,23 @@ out=$(cd "$tmp" && env CMUX_WORKSPACE_ID=UUID-1 E_DRY_RUN=1 STUB_ALIVE=1 EMACSCL
     CMUX_TUI_CLI="$tmp/stub/cmux" sh "$REPO/bin/e" a.py </dev/null)
 assert_eq "$tmp/stub/emacsclient -s cmux-UUID-1 -n +1:1 $tmp/a.py" "$out" "falls back to CMUX_WORKSPACE_ID"
 assert_eq "$tmp/stub/emacsclient -t -a  +10:3 $tmp/a.py" "$(e_run a.py:10:3)" "outside cmux: terminal emacsclient"
+
+# Started from a session with LOGNAME=root (some agent sessions), Emacs would load
+# ~root/.emacs: e hands Emacs the real user, whichever route starts it.
+real=$(id -un)
+log="$tmp/env.log"
+(cd "$tmp" && env -u CMUX_WORKSPACE_ID LOGNAME=root USER=root STUB_ENV_LOG="$log" \
+    EMACSCLIENT="$tmp/stub/emacsclient" CMUX_TUI_CLI="$tmp/stub/cmux" sh "$REPO/bin/e" a.py </dev/null)
+assert_eq "emacsclient LOGNAME=$real USER=$real" "$(tail -1 "$log")" "outside cmux: Emacs starts as the real user, not LOGNAME=root"
+cat >"$tmp/stub/cmux-env" <<'EOF'
+#!/bin/sh
+[ "$1 $2" = "--json identify" ] && echo '{"caller":{"pane":"pane_1","workspace":"ws_test"}}' && exit 0
+echo "cmux LOGNAME=$LOGNAME USER=$USER" >>"$STUB_ENV_LOG"
+EOF
+chmod +x "$tmp/stub/cmux-env"
+(cd "$tmp" && env -u CMUX_WORKSPACE_ID LOGNAME=root USER=root STUB_ALIVE=0 STUB_ENV_LOG="$log" \
+    EMACSCLIENT="$tmp/stub/emacsclient" CMUX_TUI_CLI="$tmp/stub/cmux-env" sh "$REPO/bin/e" a.py </dev/null)
+assert_eq "cmux LOGNAME=$real USER=$real" "$(tail -1 "$log")" "in cmux: the split Emacs starts as the real user"
 
 out=$(e_run 2>&1)
 assert_eq 2 "$(cd "$tmp" && sh "$REPO/bin/e" >/dev/null 2>&1; echo $?)" "no argument: usage error"

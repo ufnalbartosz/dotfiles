@@ -14,6 +14,13 @@
 # CMUX_TUI_CLI override the binaries.
 set -u
 
+# Emacs picks its init file by LOGNAME, not HOME. Some agent sessions run with
+# LOGNAME=root; an Emacs started from there (the daemon `emacsclient -a ''` starts)
+# would load ~root/.emacs and none of this config, and stay up for later calls.
+LOGNAME=$(id -un)
+USER=$LOGNAME
+export LOGNAME USER
+
 EC=${EMACSCLIENT:-emacsclient}
 CMUX=${CMUX_TUI_CLI:-${CMUX_BUNDLED_CLI_PATH:-cmux}}
 
