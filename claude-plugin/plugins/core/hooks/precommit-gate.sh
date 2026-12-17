@@ -9,15 +9,17 @@ command=$(jq -r '.tool_input.command // empty' <<<"$input")
 cwd=$(jq -r '.cwd // empty' <<<"$input")
 
 # commit_dir <command> <dir>: print the directory the first `git commit` in the command
-# runs in, or nothing. A segment (split on && || ; | and newlines) is a commit only when
-# its first word is `git`, then global options, then `commit`. `cd` segments move the dir.
+# runs in, or nothing. A segment (split on && || ; | ( ) and newlines) is a commit only
+# when its first word is `git`, then global options, then `commit`. `cd` segments move
+# the dir (quoted paths and ~ included); a cd that fails leaves it where it was.
 commit_dir() {
-  local cmd=$1 dir=$2 seg i gdir
+  local cmd=$1 dir=$2 seg i gdir rest target new
   local -a w
   cmd=${cmd//&&/$'\n'}
   cmd=${cmd//||/$'\n'}
   cmd=${cmd//;/$'\n'}
   cmd=${cmd//|/$'\n'}
+  cmd=${cmd//[()]/$'\n'}
   while IFS= read -r seg; do
     read -r -a w <<<"$seg"
     i=0
@@ -25,7 +27,16 @@ commit_dir() {
     [[ $i -lt ${#w[@]} ]] || continue
     case ${w[$i]} in
       cd)
-        dir=$(cd "$dir" 2>/dev/null && cd "${w[$((i + 1))]:-$HOME}" 2>/dev/null && pwd -P) || return 0
+        rest=${seg#*cd}
+        rest=${rest#"${rest%%[![:space:]]*}"}
+        case $rest in
+          \"*) target=${rest#\"} target=${target%%\"*} ;;
+          \'*) target=${rest#\'} target=${target%%\'*} ;;
+          *) target=${rest%%[[:space:]]*} ;;
+        esac
+        [[ -n $target ]] || target=$HOME
+        case $target in \~ | \~/*) target=$HOME${target#\~} ;; esac
+        new=$(cd "$dir" 2>/dev/null && cd "$target" 2>/dev/null && pwd -P) && dir=$new
         continue
         ;;
       git) ;;
