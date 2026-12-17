@@ -89,6 +89,8 @@ accepts, `q` rejects), and read the selection and diagnostics.
 **⌘-click in cmux 2:** the settings that pick the editor for ⌘-click on a
 file path (`files.textEditor`, `editor.default`) take only GUI apps, and only
 you can set them (Settings → Files). Use `e path:line` for terminal Emacs.
+This and the other cmux 2 gaps are logged, with the fix to ask for, in
+[cmux-issues.md](cmux-issues.md).
 
 | Keys | Where | Does |
 |---|---|---|
