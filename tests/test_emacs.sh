@@ -23,6 +23,14 @@ for cache in elpa tree-sitter; do
     [ -d "$HOME/.emacs.d/$cache" ] && cp -R "$HOME/.emacs.d/$cache" "$init/$cache"
 done
 
+# The real cmux environment would answer `identify`; tests choose what cmux says.
+unset CMUX_TUI_CLI CMUX_TUI_TERMINAL_ID CMUX_BUNDLED_CLI_PATH
+cat >"$tmp/cmux-stub" <<'EOF2'
+#!/bin/sh
+[ "$1 $2" = "--json identify" ] && echo '{"caller":{"pane":"pane_1","workspace":"ws_abc"}}'
+EOF2
+chmod +x "$tmp/cmux-stub"
+
 # --- loads in batch, server named after the cmux workspace ---
 out=$(CMUX_WORKSPACE_ID=TESTWS HOME="$tmp/home" emacs --batch --init-directory="$init" -l "$init/init.el" \
     --eval '(princ (format "server=%s eglot=%s monet=%s" server-name (fboundp (quote eglot-ensure)) (fboundp (quote monet-mode))))' \
@@ -33,6 +41,10 @@ assert_eq "server=cmux-TESTWS eglot=t monet=t" "$out" "config loads; server name
 out=$(env -u CMUX_WORKSPACE_ID HOME="$tmp/home" emacs --batch --init-directory="$init" -l "$init/init.el" \
     --eval '(princ server-name)' 2>/dev/null | tail -1)
 assert_eq "server" "$out" "outside cmux the server keeps the default name"
+
+out=$(CMUX_TUI_CLI="$tmp/cmux-stub" CMUX_TUI_TERMINAL_ID=term_1 CMUX_WORKSPACE_ID=TESTWS HOME="$tmp/home" \
+    emacs --batch --init-directory="$init" -l "$init/init.el" --eval '(princ server-name)' 2>/dev/null | tail -1)
+assert_eq "cmux-ws_abc" "$out" "cmux 2: server named after the workspace from identify"
 
 # --- eglot: cross-file definition and hover, in a daemon like the real thing ---
 if ! command -v basedpyright-langserver >/dev/null 2>&1 && ! command -v pyright-langserver >/dev/null 2>&1; then

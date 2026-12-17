@@ -1,25 +1,37 @@
 ;; CMUX-CONFIG: one Emacs server per cmux workspace, and Claude Code's IDE
 ;; protocol through monet.
 ;;
-;; Inside cmux the server is named cmux-<CMUX_WORKSPACE_ID>, so `e path:line`
-;; (bin/e in the dotfiles repo) and cmux's Cmd-click open files in the Emacs of
-;; the workspace they come from. Outside cmux it is the default "server".
+;; Inside cmux the server is named cmux-<workspace id>, so `e path:line`
+;; (bin/e in the dotfiles repo) opens files in the Emacs of
+;; the workspace it runs in. Outside cmux it is the default "server".
 ;;
 ;; monet: opening a project file starts an IDE server for that project. Run /ide
 ;; in a Claude Code pane next to this Emacs and pick "Emacs (<project>)". Claude
 ;; can then open files, show diffs here (y accept, q reject) and read the
 ;; selection and diagnostics. C-c m m mentions the region, C-c m l lists sessions.
 ;;
-;; Moving between panes is cmux's job, not Emacs's: Opt-Cmd-arrows move,
-;; Cmd-[ goes back, Cmd-' toggles the last two panes.
+;; Moving between panes is cmux's job, not Emacs's: Opt-Cmd-arrows (or Ctrl-Cmd-H/J/K/L)
+;; move, Opt-Cmd-, goes back, Ctrl-Cmd-1..9 jumps to pane N.
 
 (require 'server)
 
+(defun my/cmux-workspace ()
+  "Return the id of the cmux workspace this Emacs runs in, or nil.
+cmux 2 names it in `cmux --json identify'; cmux 1 exports CMUX_WORKSPACE_ID."
+  (or (let ((cli (getenv "CMUX_TUI_CLI")))
+        (when (and cli (getenv "CMUX_TUI_TERMINAL_ID"))
+          (ignore-errors
+            (let* ((json (with-output-to-string
+                           (call-process cli nil standard-output nil "--json" "identify")))
+                   (caller (gethash "caller" (json-parse-string json)))
+                   (ws (and (hash-table-p caller) (gethash "workspace" caller))))
+              (and (stringp ws) ws)))))
+      (let ((ws (getenv "CMUX_WORKSPACE_ID")))
+        (and ws (not (string-empty-p ws)) ws))))
+
 (unless (daemonp)
-  (let ((ws (getenv "CMUX_WORKSPACE_ID")))
-    (setq server-name (if (and ws (not (string-empty-p ws)))
-                          (concat "cmux-" ws)
-                        "server"))))
+  (let ((ws (my/cmux-workspace)))
+    (setq server-name (if ws (concat "cmux-" ws) "server"))))
 
 (unless (or noninteractive (daemonp) (server-running-p server-name))
   (server-start))

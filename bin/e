@@ -1,0 +1,122 @@
+#!/bin/sh
+# e: open a file at a line in the Emacs of this cmux workspace.
+#
+# Usage: e [+LINE] PATH | PATH:LINE[:COL] | file://URL[#Lline]
+#
+# Inside cmux: uses the Emacs server named cmux-<workspace id> (emacs/development/
+# cmux-config.el names it); if none runs yet, starts Emacs in a split on the right.
+# Focus moves to Emacs only when run from an interactive terminal (or E_FOCUS=1),
+# so an agent running `e` does not pull the person's focus away.
+# Outside cmux: emacsclient in this terminal, starting a server if needed.
+# PDFs, images, HTML and video go to the system opener instead.
+#
+# E_DRY_RUN=1 prints each command instead of running it. EMACSCLIENT and
+# CMUX_TUI_CLI override the binaries.
+set -u
+
+EC=${EMACSCLIENT:-emacsclient}
+CMUX=${CMUX_TUI_CLI:-${CMUX_BUNDLED_CLI_PATH:-cmux}}
+
+usage() {
+    echo "usage: e [+LINE] PATH | PATH:LINE[:COL] | file://URL[#Lline]" >&2
+    exit 2
+}
+
+# run <command...>: run it, or print it when E_DRY_RUN=1.
+run() {
+    if [ "${E_DRY_RUN:-0}" = 1 ]; then echo "$*"; else "$@"; fi
+}
+
+# urldecode <text>: decode %XX escapes.
+urldecode() {
+    rest=$1
+    decoded=""
+    while :; do
+        case $rest in
+            *%[0-9A-Fa-f][0-9A-Fa-f]*)
+                decoded=$decoded${rest%%%*}
+                rest=${rest#*%}
+                hex=$(printf '%s' "$rest" | cut -c1-2)
+                rest=$(printf '%s' "$rest" | cut -c3-)
+                # shellcheck disable=SC2059 # the format is the decoded octal escape
+                decoded=$decoded$(printf "\\$(printf '%03o' "0x$hex")")
+                ;;
+            *)
+                printf '%s' "$decoded$rest"
+                return
+                ;;
+        esac
+    done
+}
+
+is_number() { case $1 in '' | *[!0-9]*) return 1 ;; esac }
+
+line=1
+col=1
+case ${1:-} in +[0-9]*)
+    line=${1#+}
+    shift
+    ;;
+esac
+[ $# -eq 1 ] || usage
+target=$1
+
+case $target in
+    file://*)
+        target=${target#file://}
+        target=${target#localhost}
+        case $target in *'#L'*)
+            line=${target##*#L}
+            target=${target%#L*}
+            ;;
+        esac
+        target=$(urldecode "$target")
+        ;;
+    *)
+        # PATH:LINE[:COL], unless the whole argument is an existing file name.
+        if [ ! -e "$target" ] && is_number "${target##*:}"; then
+            last=${target##*:}
+            head=${target%:*}
+            if [ "$head" != "${head##*:}" ] && is_number "${head##*:}"; then
+                line=${head##*:}
+                col=$last
+                target=${head%:*}
+            else
+                line=$last
+                target=$head
+            fi
+        fi
+        ;;
+esac
+case $target in /*) ;; *) target=$PWD/$target ;; esac
+
+case $(printf '%s' "$target" | tr '[:upper:]' '[:lower:]') in
+    *.pdf | *.png | *.jpg | *.jpeg | *.gif | *.webp | *.svg | *.html | *.htm | *.mp4 | *.mov)
+        if [ "$(uname)" = Darwin ]; then run open "$target"; else run xdg-open "$target"; fi
+        exit
+        ;;
+esac
+
+# The workspace this runs in: cmux 2 names it in `identify`; cmux 1 exports it.
+ws=""
+if identity=$("$CMUX" --json identify 2>/dev/null); then
+    ws=$(printf '%s' "$identity" | sed -n 's/.*"caller":{[^}]*"workspace":"\([^"]*\)".*/\1/p')
+fi
+[ -n "$ws" ] || ws=${CMUX_WORKSPACE_ID:-}
+
+pos="+$line:$col"
+if [ -z "$ws" ]; then
+    run "$EC" -t -a '' "$pos" "$target"
+    exit
+fi
+
+server=cmux-$ws
+if ! "$EC" -s "$server" -e t >/dev/null 2>&1; then
+    run "$CMUX" pane current split --right -- emacs -nw "$pos" "$target"
+    exit
+fi
+run "$EC" -s "$server" -n "$pos" "$target"
+if [ "${E_FOCUS:-}" = 1 ] || { [ -z "${E_FOCUS:-}" ] && [ -t 0 ] && [ -t 1 ]; }; then
+    term=$("$EC" -s "$server" --eval '(getenv "CMUX_TUI_TERMINAL_ID")' 2>/dev/null | tr -d '"')
+    if [ -n "$term" ] && [ "$term" != nil ]; then run "$CMUX" tab "$term" focus; fi
+fi
