@@ -87,4 +87,6 @@ sh tests/run.sh test_e.sh     # one suite
 The installer suite runs against temporary home folders (with spaces in
 their paths) and stub `claude`, `brew` and `sudo` commands. The Emacs suite
 starts a real Emacs daemon and language server and is skipped when Emacs is
-missing.
+missing. Nothing can hang the suite: each file has a deadline (`TEST_DEADLINE`,
+default 600 s), each Emacs call in the Emacs suite has its own, and the suite's
+Emacs daemon is killed when it ends.
