@@ -50,16 +50,21 @@ cmux 2 names it in `cmux --json identify'; cmux 1 exports CMUX_WORKSPACE_ID."
 (setq ediff-window-setup-function #'ediff-setup-windows-plain)
 
 (defun my/monet-ensure-session ()
-  "Start a monet IDE server for this file's project unless one is running."
-  (when (and (not noninteractive) buffer-file-name (project-current))
-    (let ((dir (cdr (monet--get-session-context)))
-          (running nil))
-      (maphash (lambda (_key session)
-                 (when (equal (monet--session-directory session) dir)
-                   (setq running t)))
-               monet--sessions)
-      (unless running
-        (monet-start-server)))))
+  "Start a monet IDE server for this file's project unless one is running.
+Does nothing when monet is not installed (an offline first start, or GitHub
+blocked); any monet error is shown as a message and never stops the file opening."
+  (when (and (not noninteractive) buffer-file-name
+             (fboundp 'monet-start-server) (fboundp 'monet--get-session-context)
+             (boundp 'monet--sessions) (project-current))
+    (with-demoted-errors "monet: %S"
+      (let ((dir (cdr (monet--get-session-context)))
+            (running nil))
+        (maphash (lambda (_key session)
+                   (when (equal (monet--session-directory session) dir)
+                     (setq running t)))
+                 monet--sessions)
+        (unless running
+          (monet-start-server))))))
 
 (add-hook 'find-file-hook #'my/monet-ensure-session)
 

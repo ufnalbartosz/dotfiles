@@ -11,9 +11,19 @@
 
 (require 'eglot)
 
+(defun my/eglot-server-available-p ()
+  "Return non-nil when a language server for this buffer's mode is installed.
+`eglot--guess-contact' names a program even when none is on `exec-path' (and for
+modes eglot has no server for), so check that the program exists."
+  (when buffer-file-name
+    (let* ((guess (ignore-errors (eglot--guess-contact)))
+           (contact (nth 3 guess))
+           (program (and (consp contact) (stringp (car contact)) (car contact))))
+      (and program (executable-find program)))))
+
 (defun my/eglot-ensure-if-available ()
   "Start eglot in this file's buffer when a server for its mode is installed."
-  (when (and buffer-file-name (ignore-errors (eglot--guess-contact)))
+  (when (my/eglot-server-available-p)
     (eglot-ensure)))
 
 (dolist (hook '(prog-mode-hook yaml-ts-mode-hook))

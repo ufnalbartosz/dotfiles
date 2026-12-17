@@ -5,6 +5,11 @@
 (when (< emacs-major-version 30)
   (error "This config requires Emacs 30 or newer"))
 
+;; Custom (M-x customize, package-selected-packages) writes to this git-ignored
+;; file, not into this tracked init.el.
+(setq custom-file (expand-file-name "emacs-custom.el" user-emacs-directory))
+(load custom-file 'noerror 'nomessage)
+
 (defalias 'yes-or-no-p 'y-or-n-p)
 (setq warning-minimum-level :emergency)
 
@@ -120,15 +125,3 @@
   "Revert buffer without confirmation."
   (interactive)
   (revert-buffer :ignore-auto :noconfirm))
-(custom-set-variables
- ;; custom-set-variables was added by Custom.
- ;; If you edit it by hand, you could mess it up, so be careful.
- ;; Your init file should contain only one such instance.
- ;; If there is more than one, they won't work right.
- '(package-selected-packages nil))
-(custom-set-faces
- ;; custom-set-faces was added by Custom.
- ;; If you edit it by hand, you could mess it up, so be careful.
- ;; Your init file should contain only one such instance.
- ;; If there is more than one, they won't work right.
- )

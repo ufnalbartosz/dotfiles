@@ -47,6 +47,29 @@ out=$(CMUX_TUI_CLI="$tmp/cmux-stub" CMUX_TUI_TERMINAL_ID=term_1 CMUX_WORKSPACE_I
     emacs --batch --init-directory="$init" -l "$init/init.el" --eval '(princ server-name)' 2>/dev/null | tail -1)
 assert_eq "cmux-ws_abc" "$out" "cmux 2: server named after the workspace from identify"
 
+# --- monet missing (offline first start, GitHub blocked): opening a project file still works ---
+cp -R "$REPO/tests/fixtures/pyproj" "$tmp/nomonet"
+git -C "$tmp/nomonet" init -q
+out=$(HOME="$tmp/home" emacs --batch --init-directory="$init" -l "$init/init.el" --eval "(progn
+  (fmakunbound 'monet--get-session-context) (fmakunbound 'monet-start-server)
+  (let ((noninteractive nil))
+    (condition-case err (progn (find-file \"$tmp/nomonet/shop/models.py\") (princ \"opened\"))
+      (error (princ (format \"error %S\" err))))))" 2>/dev/null | tail -1)
+assert_eq "opened" "$out" "a project file opens when monet is not installed"
+
+# --- eglot starts only where a language server is installed ---
+mkdir -p "$tmp/gate"
+printf '(message "hi")\n' >"$tmp/gate/x.el"
+printf 'echo hi\n' >"$tmp/gate/x.sh"
+out=$(PATH=/usr/bin:/bin HOME="$tmp/home" "$(command -v emacs)" --batch --init-directory="$init" -l "$init/init.el" --eval "(princ (mapcar (lambda (f) (with-current-buffer (find-file-noselect f) (if (my/eglot-server-available-p) 'yes 'no)))
+  '(\"$tmp/gate/x.el\" \"$tmp/gate/x.sh\" \"$tmp/nomonet/shop/models.py\")))" 2>/dev/null | tail -1)
+assert_eq "(no no no)" "$out" "no server on PATH (or none for the mode): eglot is not started"
+
+# --- Custom writes its variables outside the tracked init.el ---
+out=$(HOME="$tmp/home" emacs --batch --init-directory="$init" -l "$init/init.el" --eval '(princ (file-name-nondirectory (or custom-file "init.el")))' 2>/dev/null | tail -1)
+assert_eq "emacs-custom.el" "$out" "custom-file is emacs-custom.el"
+assert_eq 0 "$(grep -c custom-set-variables "$REPO/emacs/init.el")" "init.el holds no custom-set-variables"
+
 # --- eglot: cross-file definition and hover, in a daemon like the real thing ---
 if ! command -v basedpyright-langserver >/dev/null 2>&1 && ! command -v pyright-langserver >/dev/null 2>&1; then
     pass "skipped navigation: no Python language server"

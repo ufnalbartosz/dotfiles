@@ -17,3 +17,4 @@ tree-sitter/
 projects
 server/
 history
+emacs-custom.el
