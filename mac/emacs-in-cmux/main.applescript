@@ -1,7 +1,8 @@
 -- "Emacs in cmux": a tiny app that opens files in the Emacs of the focused cmux
 -- workspace, through ~/.local/bin/e. cmux 2's Text Editor setting
 -- (files.textEditor) takes only an app, not a command; naming this app there
--- sends "Open in Text Editor" and chat citations to Emacs in a cmux split.
+-- (Settings > Code Editor > External Editor > Text editor) sends "Open in
+-- Text Editor" and chat citations to Emacs in a cmux split.
 -- install.sh builds it into ~/Applications with osacompile.
 
 on open theItems
@@ -13,5 +14,5 @@ on open theItems
 end open
 
 on run
-	display dialog "Emacs in cmux opens files in the Emacs of the focused cmux workspace. Name this app in cmux Settings > Files > Text Editor." buttons {"OK"} default button 1 with title "Emacs in cmux"
+	display dialog "Emacs in cmux opens files in the Emacs of the focused cmux workspace. Name this app in cmux Settings > Code Editor > External Editor > Text editor." buttons {"OK"} default button 1 with title "Emacs in cmux"
 end run

@@ -109,10 +109,18 @@ Text Editor setting (`files.textEditor`) takes only an app. So, on macOS,
 `E_WORKSPACE=focused e`, which opens it in the Emacs of the focused workspace
 (a split on the right when none runs). Only you can set the setting, once:
 
-1. cmux Settings (⌘,) → Files → **Text Editor**: `~/Applications/Emacs in cmux.app`
-   (type the full path `/Users/<you>/Applications/Emacs in cmux.app`).
-2. Then the link menu's **Open in Text Editor** on a path in a terminal, chat
-   citations, and `cmux file open --where editor --path FILE` open in Emacs.
+1. cmux Settings (⌘,) → **Code Editor** → **External Editor** → **Text
+   editor**: `Emacs in cmux.app`. The bare name is enough: macOS finds the app
+   in `~/Applications`.
+2. Then these open in Emacs: `cmux file open --where editor --path FILE`, the
+   link menu's **Open in Text Editor** on cmux pages and chat links, and, with
+   **Open File Citations in Text Editor**
+   (`agentPane.links.openCitationsInEditor`, on here since 2026-12-18; an
+   agent may set it), a click on a `file:line` link in an agent chat.
+
+The terminal's own right-click menu has no "Open in Text Editor" (it offers
+Copy, Paste, Split, "Open Current Directory In…", Clear), and ⌘-click on a path
+in a terminal opens cmux's file page. From a terminal, use `e path:line`.
 
 cmux passes a line only to VS Code, Cursor, Windsurf and Zed, so this route
 opens the file at its top; for a line, use `e path:line`. See

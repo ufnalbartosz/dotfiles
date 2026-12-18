@@ -64,10 +64,12 @@ check it against the newest cmux: run its "Fixed when" step.
   takes typing `e path:line` instead.
 - **Seen again 2026-12-18, 2.0.0 (117):** ⌘-click on a file opens it in
   cmux's own file page (`layout.linkPlacement`, default `split-right`). Only
-  the link menu's "Open in Text Editor", chat citations
+  the link menu's "Open in Text Editor" (on cmux pages and chat links; a
+  terminal's right-click menu has no such item), chat citations
   (`agentPane.links.openCitationsInEditor`) and `cmux file open --where
-  editor` use `files.textEditor`, and they pass a line only to VS Code,
-  Cursor, Windsurf and Zed (the `file open` help says so).
+  editor` use `files.textEditor` (Settings → Code Editor → External Editor →
+  Text editor), and they pass a line only to VS Code, Cursor, Windsurf and
+  Zed (the `file open` help says so).
   `terminal.linkOpener` takes `command:<cmd>`, but only for URLs that
   programs open (`BROWSER`, `open URL`), not for clicks.
 - **Workaround:**
@@ -75,9 +77,10 @@ check it against the newest cmux: run its "Fixed when" step.
     asked to show code.
   - `install.sh --editor` builds `~/Applications/Emacs in cmux.app`, an
     AppleScript droplet that runs `E_WORKSPACE=focused E_FOCUS=1 e FILE`.
-    With `files.textEditor` set to it (by the user; see
-    `docs/harness.md`), "Open in Text Editor" and citations open in the
-    workspace's Emacs, at the top of the file.
+    With `files.textEditor` set to `Emacs in cmux.app` (by the user;
+    see `docs/harness.md`), `cmux file open --where editor` opens the file
+    in the focused workspace's Emacs split, at the top of the file (seen
+    2026-12-18). "Open in Text Editor" and citations use the same action.
 - **Ask for:** an editor setting that runs a command with placeholders, for
   example:
 
