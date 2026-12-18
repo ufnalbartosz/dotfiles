@@ -41,6 +41,12 @@ run() {
     if [ "${E_DRY_RUN:-0}" = 1 ]; then echo "$*"; else "$@"; fi
 }
 
+# run_quiet <command...>: like run, but drop its stdout (cmux prints the new
+# pane's ids, which mean nothing to the person); errors still show.
+run_quiet() {
+    if [ "${E_DRY_RUN:-0}" = 1 ]; then echo "$*"; else "$@" >/dev/null; fi
+}
+
 # urldecode <text>: decode %XX escapes.
 urldecode() {
     rest=$1
@@ -162,14 +168,14 @@ server_socket() {
 server=$(server_socket "cmux-$ws")
 if ! "$EC" -s "$server" -e t >/dev/null 2>&1; then
     if [ "$focus" = 1 ]; then
-        run "$CMUX" pane "$pane" split --right --focus -- emacs -nw "$pos" "$target"
+        run_quiet "$CMUX" pane "$pane" split --right --focus -- emacs -nw "$pos" "$target"
     else
-        run "$CMUX" pane "$pane" split --right -- emacs -nw "$pos" "$target"
+        run_quiet "$CMUX" pane "$pane" split --right -- emacs -nw "$pos" "$target"
     fi
     exit
 fi
 run "$EC" -s "$server" -n "$pos" "$target"
 if [ "$focus" = 1 ]; then
     term=$("$EC" -s "$server" --eval '(getenv "CMUX_TUI_TERMINAL_ID")' 2>/dev/null | tr -d '"')
-    if [ -n "$term" ] && [ "$term" != nil ]; then run "$CMUX" tab "$term" focus; fi
+    if [ -n "$term" ] && [ "$term" != nil ]; then run_quiet "$CMUX" tab "$term" focus; fi
 fi

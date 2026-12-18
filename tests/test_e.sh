@@ -102,4 +102,16 @@ assert_eq "cmux LOGNAME=$real USER=$real" "$(tail -1 "$log")" "in cmux: the spli
 out=$(e_run 2>&1)
 assert_eq 2 "$(cd "$tmp" && sh "$REPO/bin/e" >/dev/null 2>&1; echo $?)" "no argument: usage error"
 
+# No server yet: the split's own output (cmux prints the new pane's ids) stays hidden.
+cat >"$tmp/stub/cmux-noisy" <<'EOS'
+#!/bin/sh
+[ "$1 $2" = "--json identify" ] &&
+    printf '{"caller":{"pane":"pane_1","terminal_id":"term_1","workspace":"ws_test"}}\n' && exit 0
+echo "generation 1"; echo "value.pane_id pane_2"; exit 0
+EOS
+chmod +x "$tmp/stub/cmux-noisy"
+out=$(cd "$tmp" && env -u CMUX_WORKSPACE_ID STUB_ALIVE=0 EMACSCLIENT="$tmp/stub/emacsclient" \
+    CMUX_TUI_CLI="$tmp/stub/cmux-noisy" sh "$REPO/bin/e" a.py </dev/null 2>&1)
+assert_eq "" "$out" "split output is not printed"
+
 done_testing
