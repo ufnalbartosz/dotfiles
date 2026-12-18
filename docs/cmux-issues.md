@@ -19,8 +19,9 @@ check it against the newest cmux: run its "Fixed when" step.
 | 3 | Settings cannot be kept in dotfiles | open |
 | 4 | No automation event for "agent started working"; automations file gone | open |
 | 5 | 1.x CLI commands and workspace ids removed without aliases | open |
-| 6 | No "focus last pane" action | fixed in 2.0.0 (117): `focusHistoryLast` |
+| 6 | No "focus last pane" action | open: `focusHistoryLast` exists, pane toggling unconfirmed |
 | 7 | Option as Meta: left/right not selectable (needs checking) | open |
+| 8 | A file page does not reload when its file changes; no reload command for it | open |
 
 ---
 
@@ -193,11 +194,16 @@ check it against the newest cmux: run its "Fixed when" step.
 
 ## 6. No "focus last pane" action
 
-- **Status:** fixed in 2.0.0 (117), seen 2026-12-18. `cmux action list` has
+- **Seen again 2026-12-18, 2.0.0 (117):** `cmux action list` has
   `focusHistoryLast` ("Go to Last Location", unbound by default). Bound to ⌘'
   live with `cmux settings set shortcuts.bindings.focusHistoryLast "cmd+'"`
-  (a cmux setting, so not kept in dotfiles; see entry 3). Remove this entry
-  once ⌘' is confirmed to toggle between the Emacs and Claude panes.
+  (a cmux setting, so not kept in dotfiles; see entry 3). But
+  `cmux action run focusHistoryLast` after focusing the Claude pane, then the
+  Emacs pane, left focus on Emacs: either focus changes made from the CLI are
+  not history, or it does not go back to panes. ⌘' itself is not tried yet
+  (Computer Use refuses ⌘' on the Polish keyboard layout).
+- **Check:** click the Claude pane, click the Emacs pane, press ⌘'. Focus
+  back on Claude means fixed; then remove this entry.
 
 ## 7. Option as Meta: left/right not selectable (needs checking)
 
@@ -218,6 +224,27 @@ check it against the newest cmux: run its "Fixed when" step.
   if one of them fails.
 - **Ask for:** `keys.macos_option_as_alt` should accept `left` and `right`, as
   Ghostty's setting does.
+
+## 8. A file page does not reload when its file changes
+
+- **When:** 2026-12-18.
+- **Version:** 2.0.0 (117).
+- **What:** `cmux file open --path F.md --target PANE --where tab` shows F.md
+  rendered. After F.md changes (append, or an atomic rename like an editor's
+  save) the page still shows the old text, also after 4 s. Opening F.md again
+  into the same pane reuses that page without reading the file again.
+  `cmux action run reloadTab --target TAB` answers "terminal tabs cannot
+  reload" (it acts on another tab), `cmux browser TAB reload` says it is not a
+  browser tab, and `markdownReload` is "not available in the current context".
+- **Why it matters:** a Markdown or HTML preview next to an editor cannot
+  follow the edits.
+- **Workaround:** `bin/cmux-preview --refresh` (run by Emacs after each save)
+  closes the page and opens a fresh one, holding the pane open with a
+  temporary terminal tab meanwhile.
+- **Ask for:** file pages that reload when their file changes, or a
+  `cmux tab TAB reload` that works on them.
+- **Fixed when:** a page opened with `cmux file open` shows a line appended to
+  its file within a second.
 
 ---
 

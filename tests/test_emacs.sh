@@ -78,6 +78,17 @@ out=$(em CMUX_TUI_CLI="$tmp/cmux-stub" CMUX_TUI_TERMINAL_ID=term_1 CMUX_WORKSPAC
     emacs --batch --init-directory="$init" -l "$init/init.el" --eval '(princ server-name)' 2>/dev/null | tail -1)
 assert_eq "cmux-ws_abc" "$out" "cmux 2: server named after the workspace from identify"
 
+# --- Markdown and HTML: modes, and C-c v previews (bin/cmux-preview) ---
+printf '# t\n' >"$tmp/note.md"
+printf '# t\n' >"$tmp/README.md"
+printf '<p>t</p>\n' >"$tmp/page.html"
+out=$(em HOME="$tmp/home" emacs --batch --init-directory="$init" -l "$init/init.el" --eval "(princ (mapconcat
+  (lambda (f) (with-current-buffer (find-file-noselect f) (format \"%s:%s\" major-mode (key-binding (kbd \"C-c v\")))))
+  '(\"$tmp/note.md\" \"$tmp/README.md\" \"$tmp/page.html\") \" \"))" 2>/dev/null | tail -1)
+# HTML is mhtml-mode, or html-ts-mode where its grammar is installed.
+assert_eq "markdown-mode:my/preview gfm-mode:my/preview html:my/preview" \
+    "$(printf '%s' "$out" | sed -E 's/(mhtml|html-ts)-mode:/html:/')" "Markdown and HTML buffers: their modes, C-c v previews"
+
 # --- monet missing (offline first start, GitHub blocked): opening a project file still works ---
 cp -R "$REPO/tests/fixtures/pyproj" "$tmp/nomonet"
 git -C "$tmp/nomonet" init -q

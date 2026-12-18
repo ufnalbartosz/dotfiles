@@ -29,7 +29,7 @@ Usage: install.sh [options]
 
   (no options)  Claude Code harness, zsh, git, worktrunk, tmux, vim
   --editor      Emacs config, the `e` opener (and Emacs in cmux.app on macOS),
-                language servers
+                cmux-preview, language servers
   --mac         Homebrew bundle, cmux, Ghostty, keep-awake sudoers rule
   --cursor      Cursor keybindings
   --all         all of the above
@@ -549,6 +549,7 @@ layer_editor() {
     fi
     link "$DOTFILES/emacs" "$HOME/.emacs.d"
     link "$DOTFILES/bin/e" "$HOME/.local/bin/e"
+    link "$DOTFILES/bin/cmux-preview" "$HOME/.local/bin/cmux-preview"
     emacs_app
     has emacs || note "emacs not found: install Emacs 30 or newer (on macOS, --mac installs it)"
     lsp_server basedpyright-langserver uv uv tool install basedpyright

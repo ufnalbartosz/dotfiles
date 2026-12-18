@@ -1,0 +1,70 @@
+#!/bin/sh
+# cmux-preview: show a Markdown or HTML file rendered in a cmux page, in the
+# pane to the right of the caller (Emacs, or any cmux terminal).
+#
+# Usage: cmux-preview FILE            show FILE; a page already showing it there is
+#                                     replaced by a fresh one (cmux pages do not
+#                                     reload when the file changes)
+#        cmux-preview --refresh FILE  the same, but only when such a page exists;
+#                                     exits 3 and changes nothing when there is none
+#                                     (Emacs calls this after each save)
+#
+# No pane to the right yet: one is split off and holds only the page. Focus stays
+# where it is. Needs jq. CMUX_TUI_CLI overrides the cmux binary.
+set -u
+
+CMUX=${CMUX_TUI_CLI:-${CMUX_BUNDLED_CLI_PATH:-cmux}}
+JQ=${CMUX_PREVIEW_JQ:-jq}
+
+usage() {
+    echo "usage: cmux-preview [--refresh] FILE" >&2
+    exit 2
+}
+
+refresh=0
+if [ "${1:-}" = --refresh ]; then
+    refresh=1
+    shift
+fi
+[ $# -eq 1 ] || usage
+file=$1
+case $file in /*) ;; *) file=$PWD/$file ;; esac
+if [ ! -f "$file" ]; then
+    echo "cmux-preview: no such file: $file" >&2
+    exit 2
+fi
+
+# tabs_of <pane>: the ids of the tabs in <pane> that show $file.
+tabs_of() {
+    "$CMUX" --json tab list --pane "$1" 2>/dev/null | "$JQ" -r --arg f "$file" \
+        '.[] | select((.extra.conversation.route // "") as $r | $r == $f or $r == ("file://" + $f)) | .id'
+}
+
+pane=$("$CMUX" --json pane current neighbor right 2>/dev/null | "$JQ" -r '.pane.id // empty')
+old=""
+[ -n "$pane" ] && old=$(tabs_of "$pane")
+if [ "$refresh" = 1 ] && [ -z "$old" ]; then
+    exit 3
+fi
+
+# A pane closes with its last tab, and cmux reuses a page already showing the file
+# instead of reading the file again. So a temporary terminal tab holds the pane
+# while the old page closes and a fresh one opens; then it closes too.
+if [ -z "$pane" ]; then
+    made=$("$CMUX" --json pane current split --right) || exit 1
+    pane=$(printf '%s' "$made" | "$JQ" -r '.value.pane_id // empty')
+else
+    made=$("$CMUX" --json tab create terminal --pane "$pane") || exit 1
+fi
+scratch=$(printf '%s' "$made" | "$JQ" -r '.value.tab_id // empty')
+if [ -z "$pane" ] || [ -z "$scratch" ]; then
+    echo "cmux-preview: could not make room in the pane to the right" >&2
+    exit 1
+fi
+for tab in $old; do
+    "$CMUX" tab "$tab" close >/dev/null 2>&1
+done
+"$CMUX" file open --path "$file" --target "$pane" --where tab >/dev/null
+status=$?
+"$CMUX" tab "$scratch" close >/dev/null 2>&1
+exit "$status"

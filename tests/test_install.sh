@@ -138,6 +138,7 @@ done
 sh "$copy/install.sh" --editor >/dev/null 2>&1
 assert_link "$HOME/.emacs.d" "$copy/emacs"
 assert_link "$HOME/.local/bin/e" "$copy/bin/e"
+assert_link "$HOME/.local/bin/cmux-preview" "$copy/bin/cmux-preview"
 assert_eq "(old)" "$(cat "$HOME"/.emacs.d.bak-*/init.el)" "old ~/.emacs.d backed up"
 if [ -d "$copy/emacs/elpa/somepkg" ]; then pass "installed packages carried over"; else fail "installed packages carried over"; fi
 log=$(cat "$STUB_LOG")

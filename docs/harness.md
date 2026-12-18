@@ -88,6 +88,16 @@ server for that project. In the Claude pane, run `/ide` and pick
 "Emacs (<project>)". Claude can then open files, show diffs in Emacs (`y`
 accepts, `q` rejects), and read the selection and diagnostics.
 
+**Markdown and HTML preview: `C-c v`.** In a Markdown or HTML buffer, `C-c v`
+saves it and shows it rendered in a cmux page in the pane to the right of Emacs
+(a new pane when there is none): GitHub-style Markdown with highlighted code
+and tables, HTML in cmux's browser. Every later save refreshes the page, until
+you close it; focus stays in Emacs. cmux pages do not reload when their file
+changes, so `bin/cmux-preview` (linked to `~/.local/bin`) swaps the page for a
+fresh one, in about 0.2 s. `README.md` opens in `gfm-mode`, other `.md` files in
+`markdown-mode`. Outside cmux, `C-c v` uses the default browser (HTML) or
+markdown-mode's preview.
+
 **Clicking a file path (cmux 2).** cmux 0.65 ran a command on ⌘-click
 (`app.preferredEditor` = `e`), so ⌘-click on `path:line` landed on that line
 in Emacs. cmux 2 opens ⌘-clicked files in its own file page instead, and its
@@ -109,7 +119,7 @@ opens the file at its top; for a line, use `e path:line`. See
 | Keys | Where | Does |
 |---|---|---|
 | ⌥⌘←/→/↑/↓ or ⌃⌘H/J/K/L | cmux | move to the pane on that side |
-| ⌘' | cmux | go to the last location (Emacs ↔ Claude); bound live with `cmux settings set shortcuts.bindings.focusHistoryLast "cmd+'"` |
+| ⌘' | cmux | Go to Last Location; bound live with `cmux settings set shortcuts.bindings.focusHistoryLast "cmd+'"`. Run from the CLI it did not move focus between panes; on screen untested |
 | ⌥⌘, / ⌥⌘. | cmux | back / forward through focused panes |
 | ⌃⌘1…9 | cmux | jump to pane N |
 | `M-.` / `M-?` / `M-,` | Emacs | definition / references / back |
@@ -117,6 +127,7 @@ opens the file at its top; for a line, use `e path:line`. See
 | `C-c c i` / `C-c c s` | Emacs | symbols in this file / in the project |
 | `C-c m m` / `C-c m l` | Emacs | send the region to Claude / list monet sessions |
 | `C-c g` / `C-c e` | Emacs | magit / treemacs |
+| `C-c v` | Emacs | Markdown / HTML preview beside Emacs, refreshed on save |
 
 Left Option is Meta (`mac/ghostty/config`), so `M-x` works; `ESC x` always does.
 

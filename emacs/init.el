@@ -103,6 +103,9 @@
 ;; --- cmux: one server per workspace, Claude Code IDE protocol (monet) ---
 (require 'cmux-config)
 
+;; --- Markdown and HTML: markdown-mode, C-c v previews beside Emacs in cmux ---
+(require 'preview-config)
+
 ;; --- Scroll bars ---
 (defun my-disable-scroll-bars (frame)
   (modify-frame-parameters frame
