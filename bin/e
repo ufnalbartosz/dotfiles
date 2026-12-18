@@ -177,5 +177,10 @@ fi
 run "$EC" -s "$server" -n "$pos" "$target"
 if [ "$focus" = 1 ]; then
     term=$("$EC" -s "$server" --eval '(getenv "CMUX_TUI_TERMINAL_ID")' 2>/dev/null | tr -d '"')
-    if [ -n "$term" ] && [ "$term" != nil ]; then run_quiet "$CMUX" tab "$term" focus; fi
+    # cmux 2 focuses tabs, not terminals: look up the tab that holds Emacs's terminal.
+    tab=""
+    if [ -n "$term" ] && [ "$term" != nil ]; then
+        tab=$("$CMUX" --json terminal "$term" show 2>/dev/null | sed -n 's/.*"tab_id":"\(tab_[^"]*\)".*/\1/p')
+    fi
+    if [ -n "$tab" ]; then run_quiet "$CMUX" tab "$tab" focus; fi
 fi

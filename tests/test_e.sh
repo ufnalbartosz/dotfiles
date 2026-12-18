@@ -24,6 +24,8 @@ cat >"$tmp/stub/cmux" <<'EOF'
 #!/bin/sh
 [ "$1 $2 $3 $4" = "--json workspace focused show" ] && [ -n "${STUB_FOCUSED:-}" ] &&
     printf '{"extra":{"kind":"home"},"focused":true,"id":"%s","index":0}\n' "$STUB_FOCUSED" && exit 0
+[ "$1 $2 $3 $4" = "--json terminal term_emacs show" ] &&
+    printf '{"value":{"tab_id":"tab_emacs","terminal_id":"term_emacs"}}\n' && exit 0
 [ "$1 $2" = "--json identify" ] && [ -n "${STUB_WS:-}" ] &&
     printf '{"caller":{"agent_session":null,"pane":"pane_1","terminal_id":"term_1","workspace":"%s"},"app":"cmux-next"}\n' "$STUB_WS" && exit 0
 exit 1
@@ -50,7 +52,7 @@ assert_eq 0 "$(e_run doc.pdf | grep -c emacsclient)" "PDF does not go to Emacs"
 out=$(e_run a.py:10:3)
 assert_eq 0 "$(printf '%s\n' "$out" | grep -c focus)" "no focus change when not run from a terminal"
 out=$(E_FOCUS=1 e_run a.py:10:3)
-assert_contains "$out" "$tmp/stub/cmux tab term_emacs focus" "E_FOCUS=1 focuses the Emacs tab"
+assert_contains "$out" "$tmp/stub/cmux tab tab_emacs focus" "E_FOCUS=1 focuses the tab that holds Emacs (cmux tab takes tab ids)"
 
 STUB_ALIVE=0
 assert_eq "$tmp/stub/cmux pane current split --right -- emacs -nw +10:3 $tmp/a.py" "$(e_run a.py:10:3)" "no Emacs yet: open one in a split"
@@ -60,7 +62,7 @@ out=$(STUB_FOCUSED=ws_focus E_WORKSPACE=focused e_run a.py:4)
 assert_eq "$tmp/stub/cmux pane focused split --right -- emacs -nw +4:1 $tmp/a.py" "$out" "focused: no Emacs yet, split the focused pane"
 out=$(STUB_FOCUSED=ws_focus STUB_ALIVE=1 E_WORKSPACE=focused E_FOCUS=1 e_run a.py:4)
 assert_contains "$out" "$tmp/stub/emacsclient -s cmux-ws_focus -n +4:1 $tmp/a.py" "focused: uses the focused workspace's Emacs"
-assert_contains "$out" "$tmp/stub/cmux tab term_emacs focus" "focused: E_FOCUS=1 focuses Emacs"
+assert_contains "$out" "$tmp/stub/cmux tab tab_emacs focus" "focused: E_FOCUS=1 focuses Emacs"
 out=$(STUB_FOCUSED=ws_focus E_WORKSPACE=focused E_FOCUS=1 e_run a.py:4)
 assert_eq "$tmp/stub/cmux pane focused split --right --focus -- emacs -nw +4:1 $tmp/a.py" "$out" "focused + E_FOCUS: the new split takes focus"
 assert_eq 1 "$(cd "$tmp" && E_WORKSPACE=focused STUB_WS="" CMUX_TUI_CLI="$tmp/stub/cmux" sh "$REPO/bin/e" a.py </dev/null 2>/dev/null; echo $?)" \
