@@ -23,6 +23,7 @@ case "$*" in
     "--json pane current neighbor right")
         if [ -n "${STUB_RIGHT:-}" ]; then printf '{"pane":{"id":"%s"}}\n' "$STUB_RIGHT"; else echo '{"pane":null}'; fi ;;
     "--json tab list --pane "*) printf '%s\n' "${STUB_TABS:-[]}" ;;
+    "--json browser list") printf '%s\n' "${STUB_BROWSERS:-[]}" ;;
     "--json pane current split --right")
         echo "$*" >>"$STUB_LOG"
         echo '{"value":{"pane_id":"pane_new","tab_id":"tab_split"}}' ;;
@@ -72,6 +73,13 @@ assert_eq "" "$out" "refresh with no page: nothing changes"
 
 out=$(STUB_RIGHT="" preview --refresh doc.md)
 assert_eq 3 "$?" "refresh with no pane to the right: exit 3"
+
+# HTML shows in a browser tab, which reloads in place.
+html_tab='{"id":"tab_web"}'
+out=$(STUB_RIGHT=pane_r STUB_TABS="[$html_tab]" \
+    STUB_BROWSERS="[{\"tab_id\":\"tab_web\",\"url\":\"file://$tmp/doc.md\"},{\"tab_id\":\"tab_far\",\"url\":\"file://$tmp/doc.md\"}]" \
+    preview --refresh doc.md)
+assert_eq "browser tab_web reload" "$out" "refresh: a browser tab showing the file in that pane reloads"
 
 out=$(preview nope.md 2>&1)
 assert_eq 2 "$?" "missing file: exit 2"

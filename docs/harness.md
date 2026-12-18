@@ -93,8 +93,10 @@ saves it and shows it rendered in a cmux page in the pane to the right of Emacs
 (a new pane when there is none): GitHub-style Markdown with highlighted code
 and tables, HTML in cmux's browser. Every later save refreshes the page, until
 you close it; focus stays in Emacs. cmux pages do not reload when their file
-changes, so `bin/cmux-preview` (linked to `~/.local/bin`) swaps the page for a
-fresh one, in about 0.2 s. `README.md` opens in `gfm-mode`, other `.md` files in
+changes, so `bin/cmux-preview` (linked to `~/.local/bin`) swaps a Markdown page
+for a fresh one, in about 0.2 s, and reloads an HTML browser tab in place. A
+new HTML tab in a pane that already shows another page stays behind it: click
+its tab once. `README.md` opens in `gfm-mode`, other `.md` files in
 `markdown-mode`. Outside cmux, `C-c v` uses the default browser (HTML) or
 markdown-mode's preview.
 

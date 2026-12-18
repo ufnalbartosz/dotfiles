@@ -3,8 +3,9 @@
 # pane to the right of the caller (Emacs, or any cmux terminal).
 #
 # Usage: cmux-preview FILE            show FILE; a page already showing it there is
-#                                     replaced by a fresh one (cmux pages do not
-#                                     reload when the file changes)
+#                                     replaced by a fresh one (cmux Markdown pages
+#                                     do not reload when the file changes), a
+#                                     browser tab (HTML) is reloaded
 #        cmux-preview --refresh FILE  the same, but only when such a page exists;
 #                                     exits 3 and changes nothing when there is none
 #                                     (Emacs calls this after each save)
@@ -34,15 +35,35 @@ if [ ! -f "$file" ]; then
     exit 2
 fi
 
-# tabs_of <pane>: the ids of the tabs in <pane> that show $file.
-tabs_of() {
+# pages_of <pane>: the ids of the file pages (Markdown) in <pane> that show $file.
+pages_of() {
     "$CMUX" --json tab list --pane "$1" 2>/dev/null | "$JQ" -r --arg f "$file" \
         '.[] | select((.extra.conversation.route // "") as $r | $r == $f or $r == ("file://" + $f)) | .id'
 }
 
+# browsers_of <pane>: the ids of the browser tabs (HTML) in <pane> that show $file.
+browsers_of() {
+    here=$("$CMUX" --json tab list --pane "$1" 2>/dev/null | "$JQ" -r '.[].id')
+    [ -n "$here" ] || return 0
+    "$CMUX" --json browser list 2>/dev/null | "$JQ" -r --arg f "$file" \
+        '.[] | select((.url // "") | ltrimstr("file://") | gsub("%20"; " ") == $f) | .tab_id' |
+        grep -Fx "$here"
+}
+
 pane=$("$CMUX" --json pane current neighbor right 2>/dev/null | "$JQ" -r '.pane.id // empty')
 old=""
-[ -n "$pane" ] && old=$(tabs_of "$pane")
+browsers=""
+if [ -n "$pane" ]; then
+    old=$(pages_of "$pane")
+    browsers=$(browsers_of "$pane")
+fi
+# A browser tab reloads in place.
+if [ -n "$browsers" ] && [ -z "$old" ]; then
+    for tab in $browsers; do
+        "$CMUX" browser "$tab" reload >/dev/null 2>&1
+    done
+    exit 0
+fi
 if [ "$refresh" = 1 ] && [ -z "$old" ]; then
     exit 3
 fi
