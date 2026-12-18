@@ -79,22 +79,37 @@ bash-language-server. `--editor` installs the missing ones.
 Each workspace's Emacs runs a server named `cmux-<workspace id>`; when none
 runs yet, `e` starts Emacs in a split on the right. It also takes
 `path:line:col`, `+line path` and `file://` URLs. PDFs, images and HTML go to
-the system opener. Outside cmux it opens Emacs in the current terminal.
+the system opener. Outside cmux it opens Emacs in the current terminal. It
+finds the server's socket even from agent sessions (Chief, acpmux), which run
+with another `TMPDIR` than cmux terminals.
 
 **Claude drives Emacs through monet.** Opening a project file starts an IDE
 server for that project. In the Claude pane, run `/ide` and pick
 "Emacs (<project>)". Claude can then open files, show diffs in Emacs (`y`
 accepts, `q` rejects), and read the selection and diagnostics.
 
-**⌘-click in cmux 2:** the settings that pick the editor for ⌘-click on a
-file path (`files.textEditor`, `editor.default`) take only GUI apps, and only
-you can set them (Settings → Files). Use `e path:line` for terminal Emacs.
-This and the other cmux 2 gaps are logged, with the fix to ask for, in
-[cmux-issues.md](cmux-issues.md).
+**Clicking a file path (cmux 2).** cmux 0.65 ran a command on ⌘-click
+(`app.preferredEditor` = `e`), so ⌘-click on `path:line` landed on that line
+in Emacs. cmux 2 opens ⌘-clicked files in its own file page instead, and its
+Text Editor setting (`files.textEditor`) takes only an app. So, on macOS,
+`--editor` builds **`~/Applications/Emacs in cmux.app`**
+(`mac/emacs-in-cmux/main.applescript`): it hands each file it gets to
+`E_WORKSPACE=focused e`, which opens it in the Emacs of the focused workspace
+(a split on the right when none runs). Only you can set the setting, once:
+
+1. cmux Settings (⌘,) → Files → **Text Editor**: `~/Applications/Emacs in cmux.app`
+   (type the full path `/Users/<you>/Applications/Emacs in cmux.app`).
+2. Then the link menu's **Open in Text Editor** on a path in a terminal, chat
+   citations, and `cmux file open --where editor --path FILE` open in Emacs.
+
+cmux passes a line only to VS Code, Cursor, Windsurf and Zed, so this route
+opens the file at its top; for a line, use `e path:line`. See
+[cmux-issues.md](cmux-issues.md) entry 2 for the fix to ask for.
 
 | Keys | Where | Does |
 |---|---|---|
 | ⌥⌘←/→/↑/↓ or ⌃⌘H/J/K/L | cmux | move to the pane on that side |
+| ⌘' | cmux | go to the last location (Emacs ↔ Claude); bound live with `cmux settings set shortcuts.bindings.focusHistoryLast "cmd+'"` |
 | ⌥⌘, / ⌥⌘. | cmux | back / forward through focused panes |
 | ⌃⌘1…9 | cmux | jump to pane N |
 | `M-.` / `M-?` / `M-,` | Emacs | definition / references / back |

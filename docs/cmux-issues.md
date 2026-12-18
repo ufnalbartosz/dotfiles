@@ -15,11 +15,11 @@ check it against the newest cmux: run its "Fixed when" step.
 | # | Problem | Status |
 |---|---|---|
 | 1 | Updated itself from 0.65 to 2.0 without asking | open |
-| 2 | ⌘-click on a file path cannot open a terminal editor | open |
+| 2 | ⌘-click on a file path cannot open a terminal editor | open (app wrapper restores it without the line) |
 | 3 | Settings cannot be kept in dotfiles | open |
 | 4 | No automation event for "agent started working"; automations file gone | open |
 | 5 | 1.x CLI commands and workspace ids removed without aliases | open |
-| 6 | No "focus last pane" action | open |
+| 6 | No "focus last pane" action | fixed in 2.0.0 (117): `focusHistoryLast` |
 | 7 | Option as Meta: left/right not selectable (needs checking) | open |
 
 ---
@@ -61,8 +61,22 @@ check it against the newest cmux: run its "Fixed when" step.
 - **Why it matters:** the main code-reading flow is to click a `path:line` in
   Claude's output and land on that line in Emacs, next to Claude. Now that
   takes typing `e path:line` instead.
-- **Workaround:** `bin/e` (`e path:line[:col]`). `AGENTS.md` tells agents to run
-  it when asked to show code.
+- **Seen again 2026-12-18, 2.0.0 (117):** ⌘-click on a file opens it in
+  cmux's own file page (`layout.linkPlacement`, default `split-right`). Only
+  the link menu's "Open in Text Editor", chat citations
+  (`agentPane.links.openCitationsInEditor`) and `cmux file open --where
+  editor` use `files.textEditor`, and they pass a line only to VS Code,
+  Cursor, Windsurf and Zed (the `file open` help says so).
+  `terminal.linkOpener` takes `command:<cmd>`, but only for URLs that
+  programs open (`BROWSER`, `open URL`), not for clicks.
+- **Workaround:**
+  - `bin/e` (`e path:line[:col]`). `AGENTS.md` tells agents to run it when
+    asked to show code.
+  - `install.sh --editor` builds `~/Applications/Emacs in cmux.app`, an
+    AppleScript droplet that runs `E_WORKSPACE=focused E_FOCUS=1 e FILE`.
+    With `files.textEditor` set to it (by the user; see
+    `docs/harness.md`), "Open in Text Editor" and citations open in the
+    workspace's Emacs, at the top of the file.
 - **Ask for:** an editor setting that runs a command with placeholders, for
   example:
 
@@ -179,23 +193,11 @@ check it against the newest cmux: run its "Fixed when" step.
 
 ## 6. No "focus last pane" action
 
-- **When:** 2026-12-16.
-- **Version:** 2.0.0 (117).
-- **What:**
-  - **0.65:** had a "Focus last" action (`focusHistoryLast`). The plan bound it
-    to ⌘' to jump between the Emacs pane and the Claude pane.
-  - **2.0:** `cmux action list` has Select Last Workspace, Select Last Screen,
-    Focus Previous/Next Pane (by position, unbound), arrow focus (⌥⌘ arrows)
-    and Focus Pane 1…9 (⌃⌘1…9). There is no "last focused pane" action.
-- **Why it matters:** going from Emacs back to Claude takes a direction key,
-  and more than one key once there are three panes or more. Asked about on
-  2026-12-16: "how do I navigate out of emacs into claude?"
-- **Workaround:** ⌥⌘ + arrow toward the Claude pane, or ⌃⌘N (see the key table
-  in `docs/harness.md`).
-- **Ask for:** a bindable `focusLastPane` action that toggles between the two
-  most recently focused panes, like `workspace.selectLastUsed` does for
-  workspaces.
-- **Fixed when:** `cmux action list` has an action for the last focused pane.
+- **Status:** fixed in 2.0.0 (117), seen 2026-12-18. `cmux action list` has
+  `focusHistoryLast` ("Go to Last Location", unbound by default). Bound to ⌘'
+  live with `cmux settings set shortcuts.bindings.focusHistoryLast "cmd+'"`
+  (a cmux setting, so not kept in dotfiles; see entry 3). Remove this entry
+  once ⌘' is confirmed to toggle between the Emacs and Claude panes.
 
 ## 7. Option as Meta: left/right not selectable (needs checking)
 

@@ -145,6 +145,20 @@ command -v basedpyright-langserver >/dev/null 2>&1 ||
     assert_contains "$log" "uv tool install basedpyright" "installs basedpyright with uv"
 command -v bash-language-server >/dev/null 2>&1 ||
     assert_contains "$log" "npm install -g bash-language-server" "installs bash-language-server with npm"
+if [ "$(uname)" = Darwin ] && command -v osacompile >/dev/null 2>&1; then
+    app="$HOME/Applications/Emacs in cmux.app"
+    assert_eq com.ufnalbartosz.emacs-in-cmux \
+        "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist" 2>/dev/null)" \
+        "builds Emacs in cmux.app"
+    assert_eq true "$(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' "$app/Contents/Info.plist" 2>/dev/null)" \
+        "Emacs in cmux.app shows no Dock icon"
+    if codesign -v "$app" 2>/dev/null; then pass "Emacs in cmux.app signature is valid"; else fail "Emacs in cmux.app signature is valid"; fi
+    out=$(sh "$copy/install.sh" --editor --check 2>&1)
+    assert_eq 0 "$(printf '%s\n' "$out" | grep -c 'Emacs in cmux')" "an unchanged app is not rebuilt"
+    echo "-- changed" >>"$copy/mac/emacs-in-cmux/main.applescript"
+    out=$(sh "$copy/install.sh" --editor --check 2>&1)
+    assert_contains "$out" "would build $app" "a changed source rebuilds the app"
+fi
 rm "$tmp/stub/uv" "$tmp/stub/npm"
 
 # --- --cursor: keybindings linked into Cursor's user dir (a path with a space on macOS) ---

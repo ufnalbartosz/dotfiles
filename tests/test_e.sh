@@ -22,6 +22,8 @@ EOF
 # Stub cmux: identify answers only when STUB_WS is set.
 cat >"$tmp/stub/cmux" <<'EOF'
 #!/bin/sh
+[ "$1 $2 $3 $4" = "--json workspace focused show" ] && [ -n "${STUB_FOCUSED:-}" ] &&
+    printf '{"extra":{"kind":"home"},"focused":true,"id":"%s","index":0}\n' "$STUB_FOCUSED" && exit 0
 [ "$1 $2" = "--json identify" ] && [ -n "${STUB_WS:-}" ] &&
     printf '{"caller":{"agent_session":null,"pane":"pane_1","terminal_id":"term_1","workspace":"%s"},"app":"cmux-next"}\n' "$STUB_WS" && exit 0
 exit 1
@@ -52,6 +54,27 @@ assert_contains "$out" "$tmp/stub/cmux tab term_emacs focus" "E_FOCUS=1 focuses 
 
 STUB_ALIVE=0
 assert_eq "$tmp/stub/cmux pane current split --right -- emacs -nw +10:3 $tmp/a.py" "$(e_run a.py:10:3)" "no Emacs yet: open one in a split"
+
+# E_WORKSPACE=focused (the Emacs in cmux app, a GUI caller): the focused workspace and pane.
+out=$(STUB_FOCUSED=ws_focus E_WORKSPACE=focused e_run a.py:4)
+assert_eq "$tmp/stub/cmux pane focused split --right -- emacs -nw +4:1 $tmp/a.py" "$out" "focused: no Emacs yet, split the focused pane"
+out=$(STUB_FOCUSED=ws_focus STUB_ALIVE=1 E_WORKSPACE=focused E_FOCUS=1 e_run a.py:4)
+assert_contains "$out" "$tmp/stub/emacsclient -s cmux-ws_focus -n +4:1 $tmp/a.py" "focused: uses the focused workspace's Emacs"
+assert_contains "$out" "$tmp/stub/cmux tab term_emacs focus" "focused: E_FOCUS=1 focuses Emacs"
+out=$(STUB_FOCUSED=ws_focus E_WORKSPACE=focused E_FOCUS=1 e_run a.py:4)
+assert_eq "$tmp/stub/cmux pane focused split --right --focus -- emacs -nw +4:1 $tmp/a.py" "$out" "focused + E_FOCUS: the new split takes focus"
+assert_eq 1 "$(cd "$tmp" && E_WORKSPACE=focused STUB_WS="" CMUX_TUI_CLI="$tmp/stub/cmux" sh "$REPO/bin/e" a.py </dev/null 2>/dev/null; echo $?)" \
+    "focused: no focused workspace is an error, not a terminal Emacs"
+
+# An agent session runs with another TMPDIR than the Emacs it targets: e finds
+# the socket in the per-user temp dir and passes its path.
+if command -v python3 >/dev/null 2>&1; then
+    sockdir="$tmp/xdg/emacs"
+    mkdir -p "$sockdir"
+    python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$sockdir/cmux-ws_test"
+    out=$(XDG_RUNTIME_DIR="$tmp/xdg" TMPDIR="$tmp/elsewhere" STUB_ALIVE=1 e_run a.py:2)
+    assert_eq "$tmp/stub/emacsclient -s $sockdir/cmux-ws_test -n +2:1 $tmp/a.py" "$out" "finds the server socket outside its own TMPDIR"
+fi
 
 STUB_WS=""
 out=$(cd "$tmp" && env CMUX_WORKSPACE_ID=UUID-1 E_DRY_RUN=1 STUB_ALIVE=1 EMACSCLIENT="$tmp/stub/emacsclient" \

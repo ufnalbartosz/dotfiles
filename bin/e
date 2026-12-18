@@ -7,6 +7,9 @@
 # cmux-config.el names it); if none runs yet, starts Emacs in a split on the right.
 # Focus moves to Emacs only when run from an interactive terminal (or E_FOCUS=1),
 # so an agent running `e` does not pull the person's focus away.
+# E_WORKSPACE=focused targets the workspace and pane focused in the cmux window
+# instead of the caller's: for callers outside any terminal, such as the
+# "Emacs in cmux" app that cmux's Text Editor setting can name.
 # Outside cmux: emacsclient in this terminal, starting a server if needed.
 # PDFs, images, HTML and video go to the system opener instead.
 #
@@ -23,6 +26,10 @@ export LOGNAME USER
 
 EC=${EMACSCLIENT:-emacsclient}
 CMUX=${CMUX_TUI_CLI:-${CMUX_BUNDLED_CLI_PATH:-cmux}}
+# A GUI caller has no cmux on PATH: use the app's own CLI.
+if ! command -v "$CMUX" >/dev/null 2>&1 && [ -x /Applications/cmux.app/Contents/Resources/bin/cmux ]; then
+    CMUX=/Applications/cmux.app/Contents/Resources/bin/cmux
+fi
 
 usage() {
     echo "usage: e [+LINE] PATH | PATH:LINE[:COL] | file://URL[#Lline]" >&2
@@ -105,11 +112,24 @@ case $(printf '%s' "$target" | tr '[:upper:]' '[:lower:]') in
 esac
 
 # The workspace this runs in: cmux 2 names it in `identify`; cmux 1 exports it.
+# With E_WORKSPACE=focused, the workspace focused in the cmux window.
 ws=""
-if identity=$("$CMUX" --json identify 2>/dev/null); then
-    ws=$(printf '%s' "$identity" | sed -n 's/.*"caller":{[^}]*"workspace":"\([^"]*\)".*/\1/p')
+pane=current
+if [ "${E_WORKSPACE:-}" = focused ]; then
+    pane=focused
+    if focused=$("$CMUX" --json workspace focused show 2>/dev/null); then
+        ws=$(printf '%s' "$focused" | sed -n 's/.*"id":"\(ws_[^"]*\)".*/\1/p')
+    fi
+    if [ -z "$ws" ]; then
+        echo "e: no focused cmux workspace" >&2
+        exit 1
+    fi
+else
+    if identity=$("$CMUX" --json identify 2>/dev/null); then
+        ws=$(printf '%s' "$identity" | sed -n 's/.*"caller":{[^}]*"workspace":"\([^"]*\)".*/\1/p')
+    fi
+    [ -n "$ws" ] || ws=${CMUX_WORKSPACE_ID:-}
 fi
-[ -n "$ws" ] || ws=${CMUX_WORKSPACE_ID:-}
 
 pos="+$line:$col"
 if [ -z "$ws" ]; then
@@ -117,13 +137,39 @@ if [ -z "$ws" ]; then
     exit
 fi
 
-server=cmux-$ws
+focus=0
+if [ "${E_FOCUS:-}" = 1 ] || { [ -z "${E_FOCUS:-}" ] && [ -t 0 ] && [ -t 1 ]; }; then focus=1; fi
+
+# server_socket <name>: the socket path of the Emacs server <name>, or the bare
+# name when none is found. Emacs puts it in $XDG_RUNTIME_DIR/emacs or
+# $TMPDIR/emacs<uid>, as its own environment says. Agent sessions (Chief, acpmux)
+# run with another TMPDIR than cmux terminals, so emacsclient there would miss
+# the server and every `e` would start one more Emacs: look in the macOS
+# per-user temp dir and /tmp too.
+server_socket() {
+    uid=$(id -u)
+    for dir in "${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/emacs}" "${TMPDIR:+${TMPDIR%/}/emacs$uid}" \
+        "$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null | sed 's:/*$::')${uid:+/emacs$uid}" "/tmp/emacs$uid"; do
+        case $dir in /*/emacs*) ;; *) continue ;; esac
+        if [ -S "$dir/$1" ]; then
+            echo "$dir/$1"
+            return
+        fi
+    done
+    echo "$1"
+}
+
+server=$(server_socket "cmux-$ws")
 if ! "$EC" -s "$server" -e t >/dev/null 2>&1; then
-    run "$CMUX" pane current split --right -- emacs -nw "$pos" "$target"
+    if [ "$focus" = 1 ]; then
+        run "$CMUX" pane "$pane" split --right --focus -- emacs -nw "$pos" "$target"
+    else
+        run "$CMUX" pane "$pane" split --right -- emacs -nw "$pos" "$target"
+    fi
     exit
 fi
 run "$EC" -s "$server" -n "$pos" "$target"
-if [ "${E_FOCUS:-}" = 1 ] || { [ -z "${E_FOCUS:-}" ] && [ -t 0 ] && [ -t 1 ]; }; then
+if [ "$focus" = 1 ]; then
     term=$("$EC" -s "$server" --eval '(getenv "CMUX_TUI_TERMINAL_ID")' 2>/dev/null | tr -d '"')
     if [ -n "$term" ] && [ "$term" != nil ]; then run "$CMUX" tab "$term" focus; fi
 fi

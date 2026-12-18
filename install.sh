@@ -28,7 +28,8 @@ usage() {
 Usage: install.sh [options]
 
   (no options)  Claude Code harness, zsh, git, worktrunk, tmux, vim
-  --editor      Emacs config, the `e` opener, language servers
+  --editor      Emacs config, the `e` opener (and Emacs in cmux.app on macOS),
+                language servers
   --mac         Homebrew bundle, cmux, Ghostty, keep-awake sudoers rule
   --cursor      Cursor keybindings
   --all         all of the above
@@ -502,6 +503,39 @@ lsp_server() {
     "$@" >/dev/null 2>&1 || note "failed: $*"
 }
 
+# emacs_app: on macOS, build ~/Applications/Emacs in cmux.app from
+# mac/emacs-in-cmux/main.applescript. cmux 2's Text Editor setting takes only an
+# app; this one hands each file to `e`. Rebuilt when the source changes.
+EMACS_APP_RECIPE=1
+emacs_app() {
+    [ "$(uname)" = Darwin ] || return 0
+    if ! has osacompile; then
+        note "osacompile not found: Emacs in cmux.app not built"
+        return 0
+    fi
+    src=$DOTFILES/mac/emacs-in-cmux/main.applescript
+    app="$HOME/Applications/Emacs in cmux.app"
+    stamp="$app/Contents/Resources/dotfiles-source"
+    want="$(cksum <"$src") recipe $EMACS_APP_RECIPE"
+    [ "$(cat "$stamp" 2>/dev/null)" = "$want" ] && return 0
+    change "build $app" || return 0
+    build=$(mktemp -d)
+    plist="$build/Emacs in cmux.app/Contents/Info.plist"
+    if osacompile -o "$build/Emacs in cmux.app" "$src" >/dev/null 2>&1 &&
+        /usr/libexec/PlistBuddy -c 'Add :CFBundleIdentifier string com.ufnalbartosz.emacs-in-cmux' \
+            -c 'Add :LSUIElement bool true' \
+            -c 'Set :CFBundleDocumentTypes:0:CFBundleTypeRole Editor' "$plist" >/dev/null 2>&1 &&
+        printf '%s\n' "$want" >"$build/Emacs in cmux.app/Contents/Resources/dotfiles-source" &&
+        codesign -f -s - "$build/Emacs in cmux.app" >/dev/null 2>&1; then
+        mkdir -p "$HOME/Applications"
+        rm -rf "$app"
+        mv "$build/Emacs in cmux.app" "$app"
+    else
+        note "building $app failed"
+    fi
+    rm -rf "$build"
+}
+
 layer_editor() {
     # Replacing a real ~/.emacs.d: keep its downloaded packages (git-ignored in the repo)
     # so the first start does not fetch everything again.
@@ -515,6 +549,7 @@ layer_editor() {
     fi
     link "$DOTFILES/emacs" "$HOME/.emacs.d"
     link "$DOTFILES/bin/e" "$HOME/.local/bin/e"
+    emacs_app
     has emacs || note "emacs not found: install Emacs 30 or newer (on macOS, --mac installs it)"
     lsp_server basedpyright-langserver uv uv tool install basedpyright
     lsp_server typescript-language-server npm npm install -g typescript-language-server typescript
