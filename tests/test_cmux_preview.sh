@@ -45,7 +45,8 @@ preview() {
     return "$status"
 }
 
-page='{"id":"tab_old","extra":{"conversation":{"page":"markdown","route":"%s"}}}'
+# page <route>: a Markdown page tab showing <route>.
+page() { printf '{"id":"tab_old","extra":{"conversation":{"page":"markdown","route":"%s"}}}' "$1"; }
 other='{"id":"tab_other","extra":{"conversation":{"page":"markdown","route":"/elsewhere.md"}}}'
 
 out=$(STUB_RIGHT="" preview doc.md)
@@ -58,13 +59,13 @@ assert_eq "--json tab create terminal --pane pane_r
 file open --path $tmp/doc.md --target pane_r --where tab
 tab tab_scratch close" "$out" "a pane to the right: the page opens there; other pages stay"
 
-out=$(STUB_RIGHT=pane_r STUB_TABS="[$(printf "$page" "$tmp/doc.md"),$other]" preview --refresh doc.md)
+out=$(STUB_RIGHT=pane_r STUB_TABS="[$(page "$tmp/doc.md"),$other]" preview --refresh doc.md)
 assert_eq "--json tab create terminal --pane pane_r
 tab tab_old close
 file open --path $tmp/doc.md --target pane_r --where tab
 tab tab_scratch close" "$out" "refresh: the old page is replaced; a temporary tab keeps the pane open"
 
-out=$(STUB_RIGHT=pane_r STUB_TABS="[$(printf "$page" "file://$tmp/doc.md")]" preview --refresh doc.md)
+out=$(STUB_RIGHT=pane_r STUB_TABS="[$(page "file://$tmp/doc.md")]" preview --refresh doc.md)
 assert_contains "$out" "tab tab_old close" "refresh: a page with a file:// route counts too"
 
 out=$(STUB_RIGHT=pane_r STUB_TABS="[$other]" preview --refresh doc.md)
