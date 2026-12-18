@@ -70,7 +70,7 @@ docs/                harness.md; design notes under docs/superpowers/
 
 - **cmux settings** (cmux 2 lets only you change these): to open files in
   Emacs from cmux ("Open in Text Editor", chat links), Settings → Code Editor →
-  External Editor → Text editor: `Emacs in cmux.app` (built by `--editor`).
+  External Editor → Text editor: `Emacsmux` (`~/Applications/Emacsmux.app`, built by `--editor`).
   ⌘-click on a path in a terminal still opens cmux's own file page.
 - **Optional plugin:** `egm`, a spec-first design review. See
   [docs/harness.md](docs/harness.md#claude-code).

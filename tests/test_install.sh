@@ -147,16 +147,24 @@ command -v basedpyright-langserver >/dev/null 2>&1 ||
 command -v bash-language-server >/dev/null 2>&1 ||
     assert_contains "$log" "npm install -g bash-language-server" "installs bash-language-server with npm"
 if [ "$(uname)" = Darwin ] && command -v osacompile >/dev/null 2>&1; then
-    app="$HOME/Applications/Emacs in cmux.app"
-    assert_eq com.ufnalbartosz.emacs-in-cmux \
+    app="$HOME/Applications/Emacsmux.app"
+    assert_eq com.ufnalbartosz.emacsmux \
         "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist" 2>/dev/null)" \
-        "builds Emacs in cmux.app"
+        "builds Emacsmux.app"
     assert_eq true "$(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' "$app/Contents/Info.plist" 2>/dev/null)" \
-        "Emacs in cmux.app shows no Dock icon"
-    if codesign -v "$app" 2>/dev/null; then pass "Emacs in cmux.app signature is valid"; else fail "Emacs in cmux.app signature is valid"; fi
+        "Emacsmux.app shows no Dock icon"
+    if codesign -v "$app" 2>/dev/null; then pass "Emacsmux.app signature is valid"; else fail "Emacsmux.app signature is valid"; fi
     out=$(sh "$copy/install.sh" --editor --check 2>&1)
-    assert_eq 0 "$(printf '%s\n' "$out" | grep -c 'Emacs in cmux')" "an unchanged app is not rebuilt"
-    echo "-- changed" >>"$copy/mac/emacs-in-cmux/main.applescript"
+    assert_eq 0 "$(printf '%s\n' "$out" | grep -c 'Emacsmux')" "an unchanged app is not rebuilt"
+    old="$HOME/Applications/Emacs in cmux.app"
+    mkdir -p "$old/Contents"
+    /usr/libexec/PlistBuddy -c 'Add :CFBundleIdentifier string com.ufnalbartosz.emacs-in-cmux' "$old/Contents/Info.plist" >/dev/null
+    other="$HOME/Applications/Other.app"
+    mkdir -p "$other/Contents"
+    sh "$copy/install.sh" --editor >/dev/null 2>&1
+    if [ -e "$old" ]; then fail "the old Emacs in cmux.app build is removed"; else pass "the old Emacs in cmux.app build is removed"; fi
+    if [ -d "$other" ]; then pass "other apps stay"; else fail "other apps stay"; fi
+    echo "-- changed" >>"$copy/mac/emacsmux/main.applescript"
     out=$(sh "$copy/install.sh" --editor --check 2>&1)
     assert_contains "$out" "would build $app" "a changed source rebuilds the app"
 fi

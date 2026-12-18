@@ -104,14 +104,15 @@ markdown-mode's preview.
 (`app.preferredEditor` = `e`), so ⌘-click on `path:line` landed on that line
 in Emacs. cmux 2 opens ⌘-clicked files in its own file page instead, and its
 Text Editor setting (`files.textEditor`) takes only an app. So, on macOS,
-`--editor` builds **`~/Applications/Emacs in cmux.app`**
-(`mac/emacs-in-cmux/main.applescript`): it hands each file it gets to
+`--editor` builds **`~/Applications/Emacsmux.app`**
+(`mac/emacsmux/main.applescript`): it hands each file it gets to
 `E_WORKSPACE=focused e`, which opens it in the Emacs of the focused workspace
 (a split on the right when none runs). Only you can set the setting, once:
 
 1. cmux Settings (⌘,) → **Code Editor** → **External Editor** → **Text
-   editor**: `Emacs in cmux.app`. The bare name is enough: macOS finds the app
-   in `~/Applications`.
+   editor**: `Emacsmux`. The bare name is enough: macOS finds the app in
+   `~/Applications`. (Until 2026-12-18 it was `Emacs in cmux.app`; `install.sh`
+   removes that build.)
 2. Then these open in Emacs: `cmux file open --where editor --path FILE`, the
    link menu's **Open in Text Editor** on cmux pages and chat links, and, with
    **Open File Citations in Text Editor**

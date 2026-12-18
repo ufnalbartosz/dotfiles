@@ -55,7 +55,7 @@ assert_contains "$out" "$tmp/stub/cmux tab term_emacs focus" "E_FOCUS=1 focuses 
 STUB_ALIVE=0
 assert_eq "$tmp/stub/cmux pane current split --right -- emacs -nw +10:3 $tmp/a.py" "$(e_run a.py:10:3)" "no Emacs yet: open one in a split"
 
-# E_WORKSPACE=focused (the Emacs in cmux app, a GUI caller): the focused workspace and pane.
+# E_WORKSPACE=focused (the Emacsmux app, a GUI caller): the focused workspace and pane.
 out=$(STUB_FOCUSED=ws_focus E_WORKSPACE=focused e_run a.py:4)
 assert_eq "$tmp/stub/cmux pane focused split --right -- emacs -nw +4:1 $tmp/a.py" "$out" "focused: no Emacs yet, split the focused pane"
 out=$(STUB_FOCUSED=ws_focus STUB_ALIVE=1 E_WORKSPACE=focused E_FOCUS=1 e_run a.py:4)

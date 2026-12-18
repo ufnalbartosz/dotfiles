@@ -75,9 +75,9 @@ check it against the newest cmux: run its "Fixed when" step.
 - **Workaround:**
   - `bin/e` (`e path:line[:col]`). `AGENTS.md` tells agents to run it when
     asked to show code.
-  - `install.sh --editor` builds `~/Applications/Emacs in cmux.app`, an
+  - `install.sh --editor` builds `~/Applications/Emacsmux.app`, an
     AppleScript droplet that runs `E_WORKSPACE=focused E_FOCUS=1 e FILE`.
-    With `files.textEditor` set to `Emacs in cmux.app` (by the user;
+    With `files.textEditor` set to `Emacsmux` (by the user;
     see `docs/harness.md`), `cmux file open --where editor` opens the file
     in the focused workspace's Emacs split, at the top of the file (seen
     2026-12-18). "Open in Text Editor" and citations use the same action.

@@ -9,7 +9,7 @@
 # so an agent running `e` does not pull the person's focus away.
 # E_WORKSPACE=focused targets the workspace and pane focused in the cmux window
 # instead of the caller's: for callers outside any terminal, such as the
-# "Emacs in cmux" app that cmux's Text Editor setting can name.
+# Emacsmux app that cmux's Text Editor setting can name.
 # Outside cmux: emacsclient in this terminal, starting a server if needed.
 # PDFs, images, HTML and video go to the system opener instead.
 #

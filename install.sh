@@ -28,7 +28,7 @@ usage() {
 Usage: install.sh [options]
 
   (no options)  Claude Code harness, zsh, git, worktrunk, tmux, vim
-  --editor      Emacs config, the `e` opener (and Emacs in cmux.app on macOS),
+  --editor      Emacs config, the `e` opener (and Emacsmux.app on macOS),
                 cmux-preview, language servers
   --mac         Homebrew bundle, cmux, Ghostty, keep-awake sudoers rule
   --cursor      Cursor keybindings
@@ -503,33 +503,39 @@ lsp_server() {
     "$@" >/dev/null 2>&1 || note "failed: $*"
 }
 
-# emacs_app: on macOS, build ~/Applications/Emacs in cmux.app from
-# mac/emacs-in-cmux/main.applescript. cmux 2's Text Editor setting takes only an
+# emacs_app: on macOS, build ~/Applications/Emacsmux.app from
+# mac/emacsmux/main.applescript. cmux 2's Text Editor setting takes only an
 # app; this one hands each file to `e`. Rebuilt when the source changes.
 EMACS_APP_RECIPE=1
 emacs_app() {
     [ "$(uname)" = Darwin ] || return 0
     if ! has osacompile; then
-        note "osacompile not found: Emacs in cmux.app not built"
+        note "osacompile not found: Emacsmux.app not built"
         return 0
     fi
-    src=$DOTFILES/mac/emacs-in-cmux/main.applescript
-    app="$HOME/Applications/Emacs in cmux.app"
+    # Until 2026-12-18 the app was "Emacs in cmux.app"; remove that build of ours.
+    old="$HOME/Applications/Emacs in cmux.app"
+    if [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$old/Contents/Info.plist" 2>/dev/null)" = \
+        com.ufnalbartosz.emacs-in-cmux ] && change "remove $old (renamed to Emacsmux.app)"; then
+        rm -rf "$old"
+    fi
+    src=$DOTFILES/mac/emacsmux/main.applescript
+    app="$HOME/Applications/Emacsmux.app"
     stamp="$app/Contents/Resources/dotfiles-source"
     want="$(cksum <"$src") recipe $EMACS_APP_RECIPE"
     [ "$(cat "$stamp" 2>/dev/null)" = "$want" ] && return 0
     change "build $app" || return 0
     build=$(mktemp -d)
-    plist="$build/Emacs in cmux.app/Contents/Info.plist"
-    if osacompile -o "$build/Emacs in cmux.app" "$src" >/dev/null 2>&1 &&
-        /usr/libexec/PlistBuddy -c 'Add :CFBundleIdentifier string com.ufnalbartosz.emacs-in-cmux' \
+    plist="$build/Emacsmux.app/Contents/Info.plist"
+    if osacompile -o "$build/Emacsmux.app" "$src" >/dev/null 2>&1 &&
+        /usr/libexec/PlistBuddy -c 'Add :CFBundleIdentifier string com.ufnalbartosz.emacsmux' \
             -c 'Add :LSUIElement bool true' \
             -c 'Set :CFBundleDocumentTypes:0:CFBundleTypeRole Editor' "$plist" >/dev/null 2>&1 &&
-        printf '%s\n' "$want" >"$build/Emacs in cmux.app/Contents/Resources/dotfiles-source" &&
-        codesign -f -s - "$build/Emacs in cmux.app" >/dev/null 2>&1; then
+        printf '%s\n' "$want" >"$build/Emacsmux.app/Contents/Resources/dotfiles-source" &&
+        codesign -f -s - "$build/Emacsmux.app" >/dev/null 2>&1; then
         mkdir -p "$HOME/Applications"
         rm -rf "$app"
-        mv "$build/Emacs in cmux.app" "$app"
+        mv "$build/Emacsmux.app" "$app"
     else
         note "building $app failed"
     fi
