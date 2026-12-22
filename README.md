@@ -21,7 +21,7 @@ directly; rerun after installing Claude Code to switch to the plugin.
 |---|---|
 | *(none)* | `~/.claude/CLAUDE.md`, rules, merged `settings.json`, the `dotfiles` plugin marketplace (`core`, `cmux`), `~/.zshrc` line, Oh My Zsh plugins, git include, worktrunk, tmux and vim config |
 | `--editor` | Emacs config at `~/.emacs.d`, the `e` command, language servers (basedpyright, TypeScript, Bash) |
-| `--mac` | Homebrew bundle (cmux, Emacs, uv, …), keep-awake for cmux agents, Ghostty config, the pmset sudoers rule |
+| `--mac` | Homebrew bundle (cmux, Emacs, uv, …), keep-awake for cmux agents, a cmux refresh at login, Ghostty config, the pmset sudoers rule |
 | `--cursor` | Emacs-style Cursor keybindings |
 | `--no-plugin` | skills and hooks without the plugin marketplace (links and `settings.json` hooks); also the automatic fallback when `claude` is missing or refuses plugins |
 | `--check` | change nothing; list what differs from the repo, exit 1 if anything does |
@@ -60,7 +60,7 @@ emacs/               ~/.emacs.d: eglot, tree-sitter, corfu, consult, monet
 bin/e                open path:line in the workspace's Emacs
 shell/               init.zsh (sourced from ~/.zshrc), tools, key bindings
 git/                 gitconfig include, worktrunk config
-mac/                 Brewfiles, cmux-sleep-sync, sudoers rule, Ghostty, Cursor keys
+mac/                 Brewfiles, cmux-sleep-sync, cmux-login-heal, sudoers rule, Ghostty, Cursor keys
 tmux/, vim/          small configs
 tests/               sh tests/run.sh
 docs/                harness.md; design notes under docs/superpowers/

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Runs cmux-login-heal once at each login. install.sh links it into ~/Library/LaunchAgents
+     and does not load it: it starts to count at the next login. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.ufnalbartosz.cmux-login-heal</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/sh</string>
+		<string>-c</string>
+		<string>exec "$HOME/.local/bin/cmux-login-heal"</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+</dict>
+</plist>

@@ -1,0 +1,211 @@
+#!/usr/bin/python3
+"""After a macOS log out and log in, replace the cmux 2 servers left in the old login.
+
+cmux's detached servers outlive a log out. A server left in the ended login cannot
+read the login keychain, and neither can anything it starts: Chief's turns fail with
+"acpmux runs in a macOS login that ended" and `claude` in a new terminal tab says it
+is not logged in. The app replaces only its own acpmux daemon (manaflow-ai/cmux#74385).
+
+This runs once at login (mac/cmux/com.ufnalbartosz.cmux-login-heal.plist). It compares
+the audit session of each server with the login at the screen and stops only the ones
+of another login, with cmux's own commands:
+  terminals  `cmux daemon stop`: running terminals are kept, the app starts a new server.
+             Not `daemon restart`: with the app open, the app could not connect to the
+             server that starts (2026-12-22).
+  Chief      SIGTERM to its host, which stops Chief's acpmux too, then `cmux daemon stop`
+             for its session server. The app starts a Chief that died again. Not `cmux chief
+             shutdown`: that marks Chief as turned off, and the app leaves it off; it also
+             leaves the session server running (cmux 2.0.0).
+When it cannot tell (no login id, no audit session), it changes nothing.
+
+Usage: cmux-login-heal [--dry-run]     log: ~/Library/Logs/cmux-login-heal.log
+Test overrides: CMUX_LOGIN_HEAL_APP, _SESSION, _CHIEF_HOME, _PS, _LAUNCHCTL, _KILL, _NOTIFY,
+_ASIDS (JSON, pid to audit session), _WAIT (seconds).
+"""
+
+import ctypes
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+
+def setting(name, default):
+    return os.environ.get("CMUX_LOGIN_HEAL_" + name) or default
+
+
+HOME = os.path.expanduser("~")
+APP = setting("APP", "/Applications/cmux.app")
+BIN = APP + "/Contents/Resources/bin"
+SESSION = setting("SESSION", "cmux-app")
+CHIEF_HOME = setting("CHIEF_HOME", HOME + "/.cmux/chief/com.cmuxterm.app")
+LOG = HOME + "/Library/Logs/cmux-login-heal.log"
+WAIT = float(setting("WAIT", "30"))
+
+
+def log(text):
+    print(text)
+    os.makedirs(os.path.dirname(LOG), exist_ok=True)
+    with open(LOG, "a", encoding="utf-8") as out:
+        out.write(time.strftime("%Y-%m-%d %H:%M:%S ") + text + "\n")
+
+
+def output(*command):
+    """The command's stdout, or "" when it fails."""
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return done.stdout if done.returncode == 0 else ""
+
+
+def current_login():
+    """The audit session of the login at the screen, or None when it does not read."""
+    text = output(setting("LAUNCHCTL", "/bin/launchctl"), "print", f"gui/{os.getuid()}")
+    found = re.findall(r"^\tsecurity context = \{\n(?:\t\t.*\n)*?\t\tasid = (\d+)\n", text, re.M)
+    return int(found[0]) if len(found) == 1 else None
+
+
+def audit_session(pid):
+    """The audit session a process of this user runs in, or None when it does not read."""
+    fake = os.environ.get("CMUX_LOGIN_HEAL_ASIDS")
+    if fake:
+        return json.loads(fake).get(str(pid))
+    lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+    me = ctypes.c_uint32.in_dll(lib, "mach_task_self_").value
+    task = ctypes.c_uint32()
+    if lib.task_name_for_pid(me, pid, ctypes.byref(task)):
+        return None
+    token = (ctypes.c_uint32 * 8)()  # audit_token_t: [5] is the pid, [6] the audit session
+    size = ctypes.c_uint32(8)
+    failed = lib.task_info(task, 15, token, ctypes.byref(size))  # 15: TASK_AUDIT_TOKEN
+    lib.mach_port_deallocate(me, task)
+    return None if failed or token[5] != pid else token[6]
+
+
+def option(words, name):
+    return words[words.index(name) + 1] if name in words[:-1] else ""
+
+
+def processes():
+    """This user's processes from the app's bin folder: [(pid, program, arguments)]."""
+    rows = []
+    for line in output(setting("PS", "/bin/ps"), "-axo", "pid=,uid=,command=").splitlines():
+        words = line.split()
+        if len(words) > 2 and words[1] == str(os.getuid()) and words[2].startswith(BIN + "/"):
+            rows.append((int(words[0]), os.path.basename(words[2]), words[3:]))
+    return rows
+
+
+def servers():
+    """This user's cmux servers: [{pid, kind, what, session, socket}]."""
+    rows = processes()
+    try:
+        with open(CHIEF_HOME + "/acpmux/daemon.pid", encoding="utf-8") as file:
+            chief_acpmux = int(file.read())
+    except (OSError, ValueError):
+        chief_acpmux = 0
+    chief_sockets = {
+        option(args, "--daemon-socket")
+        for _, name, args in rows
+        if name == "optchat-chief" and args[:1] == ["host"] and option(args, "--mux-home") == CHIEF_HOME
+    }
+    found = []
+    for pid, name, args in rows:
+        socket = option(args, "--socket")
+        kind = what = ""
+        if name in ("cmux-tui", "cmux") and "--headless" in args:
+            if option(args, "--session") == SESSION:
+                kind, what = "terminals", "terminal server"
+            elif socket and socket in chief_sockets:
+                kind, what = "chief-session", "Chief's session server"
+        elif name == "optchat-chief" and args[:1] == ["host"] and option(args, "--mux-home") == CHIEF_HOME:
+            kind, what = "chief-host", "Chief"
+        elif name == "acpmux" and args[:2] == ["daemon", "run"] and pid == chief_acpmux:
+            kind, what = "chief-acpmux", "Chief's acpmux"
+        if kind:
+            session = option(args, "--session")
+            found.append({"pid": pid, "kind": kind, "what": what, "session": session, "socket": socket})
+    return found
+
+
+def still_running(stale):
+    """Which of these servers have not exited. By pid: Chief's session server is found
+    through Chief's host, so it drops out of servers() when the host exits first."""
+    pids = {pid for pid, _, _ in processes()}
+    return [server for server in stale if server["pid"] in pids]
+
+
+def run(program, *args):
+    """Run a command for the default servers, not those of a calling agent's session."""
+    env = {k: v for k, v in os.environ.items() if not re.match(r"(CMUX|ACPMUX|MUX|OPTCHAT)_", k)}
+    shown = " ".join([os.path.basename(program), *args[:2]])
+    try:
+        done = subprocess.run([program, *args], capture_output=True, text=True, timeout=60, env=env)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        log(f"{shown} failed: {error}")
+        return
+    if done.returncode:
+        log(f"{shown} failed ({done.returncode}): {(done.stderr or done.stdout).strip()[:300]}")
+
+
+def notify(text):
+    script = 'on run argv\ndisplay notification (item 1 of argv) with title "cmux"\nend run'
+    output(setting("NOTIFY", "/usr/bin/osascript"), "-e", script, text)
+
+
+def plan(found, stale):
+    """The commands that stop the stale servers: [(server, command)], in order."""
+    def daemon_stop(server):
+        return server, (BIN + "/cmux", "daemon", "stop", "--session", server["session"], "--socket", server["socket"])
+
+    steps = [daemon_stop(server) for server in stale if server["kind"] == "terminals"]
+    if any(server["kind"].startswith("chief") for server in stale):
+        steps += [
+            (server, (setting("KILL", "/bin/kill"), "-TERM", str(server["pid"])))
+            for server in found if server["kind"] == "chief-host"
+        ]
+    return steps + [daemon_stop(server) for server in stale if server["kind"] == "chief-session"]
+
+
+def main():
+    dry_run = "--dry-run" in sys.argv[1:]
+    login = current_login()
+    if login is None:
+        log("cannot read the current login; nothing changed")
+        return 0
+    found = servers()
+    for server in found:
+        server["login"] = audit_session(server["pid"])
+    stale = [server for server in found if server["login"] not in (None, login)]
+    if not stale:
+        log(f"login {login}: no cmux server from an older login")
+        return 0
+    for server in stale:
+        log(f"login {login}: {server['what']} (pid {server['pid']}) is from login {server['login']}")
+
+    for server, command in plan(found, stale):
+        if not still_running([server]):
+            continue  # it exited, and a new server may already answer on its socket
+        log(("would run: " if dry_run else "running: ") + " ".join([os.path.basename(command[0]), *command[1:]]))
+        if not dry_run:
+            run(*command)
+    if dry_run:
+        return 0
+
+    deadline = time.time() + WAIT
+    while (left := still_running(stale)) and time.time() < deadline:
+        time.sleep(1)
+    if left:
+        log("still running from an older login: " + ", ".join(f"{s['what']} (pid {s['pid']})" for s in left))
+        notify("Some cmux servers are still in your old login. Restart the Mac to sign agents in again.")
+        return 1
+    log("done: no cmux server from an older login is left")
+    notify("Refreshed after login. Tabs opened before it cannot read sign-ins; open new ones.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

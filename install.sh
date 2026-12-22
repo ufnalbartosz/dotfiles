@@ -620,6 +620,10 @@ layer_mac() {
         fi
     fi
     link "$DOTFILES/mac/cmux/cmux-sleep-sync" "$HOME/.local/bin/cmux-sleep-sync"
+    # Linked, not loaded: launchd reads it at the next login, the only time it has work.
+    link "$DOTFILES/mac/cmux/cmux-login-heal" "$HOME/.local/bin/cmux-login-heal"
+    heal_agent=com.ufnalbartosz.cmux-login-heal.plist
+    link "$DOTFILES/mac/cmux/$heal_agent" "$HOME/Library/LaunchAgents/$heal_agent"
     link "$DOTFILES/mac/ghostty/config" "$CONFIG/ghostty/config"
     sudoers_rule
 }
@@ -666,7 +670,7 @@ layer_agents
 prune_links "$HOME" "$HOME/.claude" "$HOME/.claude/skills" "$HOME/.claude/hooks" "$HOME/.claude/rules" \
     "$HOME/.codex" "$HOME/.local/bin" "$CONFIG/worktrunk" "$CONFIG/cmux" "$CONFIG/ghostty" \
     "$HOME/.cmuxterm" "$HOME/.cursor/extensions" "$HOME/Library/Application Support/Cursor/User" \
-    "$CONFIG/Cursor/User"
+    "$CONFIG/Cursor/User" "$HOME/Library/LaunchAgents"
 
 if [ "$CHECK" = 1 ]; then
     [ "$DRIFT" = 0 ] && echo "in sync"

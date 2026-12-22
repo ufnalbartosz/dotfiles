@@ -154,6 +154,14 @@ Left Option is Meta (`mac/ghostty/config`), so `M-x` works; `ESC x` always does.
   is working, it turns sleep back on, but only if it turned it off itself. It
   needs the sudoers rule in `mac/sleep/sudoers-pmset-nosleep`; `--mac` installs
   it when run from a terminal. Log: `~/Library/Logs/cmux-sleep-sync.log`.
+- **Login refresh:** cmux 2's background servers outlive a log out and stay in the
+  ended login, where they and all they start cannot read the keychain: Chief's
+  turns fail and `claude` in a new tab is not logged in. `cmux-login-heal` runs
+  once at each login and stops only the servers of an older login; open terminals
+  stay, and the app starts new servers. A tab opened before the log out stays signed
+  out: open a new one. `--mac` links its LaunchAgent, which counts from the next
+  login. By hand: `cmux-login-heal --dry-run`, then without the flag (it cuts a
+  running Chief turn). Log: `~/Library/Logs/cmux-login-heal.log`.
 
 ## Cursor (`--cursor`)
 

@@ -195,6 +195,10 @@ if [ "$(uname)" = Darwin ]; then
     assert_eq 'brew "nosuch-tool-x"
 cask "nosuch-app"' "$(cat "$STUB_LOG.brewfile")" "the bundle holds only entries whose command or app is missing"
     assert_link "$HOME/.local/bin/cmux-sleep-sync" "$REPO/mac/cmux/cmux-sleep-sync"
+    assert_link "$HOME/.local/bin/cmux-login-heal" "$REPO/mac/cmux/cmux-login-heal"
+    agent=com.ufnalbartosz.cmux-login-heal.plist
+    assert_link "$HOME/Library/LaunchAgents/$agent" "$REPO/mac/cmux/$agent"
+    if plutil -lint "$REPO/mac/cmux/$agent" >/dev/null; then pass "the login agent is a valid plist"; else fail "the login agent is a valid plist"; fi
     assert_link "$HOME/.config/ghostty/config" "$REPO/mac/ghostty/config"
     assert_eq 0 "$(printf '%s\n' "$log" | grep -c '^sudo')" "sudo not run without a terminal"
     assert_contains "$out" "sudo install -m 0440" "prints the sudoers command instead"
