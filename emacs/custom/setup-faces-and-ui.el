@@ -15,7 +15,7 @@
 (defun my-disable-scroll-bars (frame)
   (modify-frame-parameters frame
                            '((vertical-scroll-bars . nil)
-                             (horizaontal-scroll-bars . nil))))
+                             (horizontal-scroll-bars . nil))))
 (add-hook 'after-make-frame-functions 'my-disable-scroll-bars)
 
 (size-indication-mode t)

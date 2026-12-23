@@ -106,20 +106,6 @@
 ;; --- Markdown and HTML: markdown-mode, C-c v previews beside Emacs in cmux ---
 (require 'preview-config)
 
-;; --- Scroll bars ---
-(defun my-disable-scroll-bars (frame)
-  (modify-frame-parameters frame
-                           '((vertical-scroll-bars . nil)
-                             (horizaontal-scroll-bars . nil))))
-(add-hook 'after-make-frame-functions 'my-disable-scroll-bars)
-
-;; --- Terminal: vterm (native speed) ---
-;; Requires: brew install cmake (one-time, for native module compile)
-(use-package vterm
-  :bind ("C-c t" . vterm)
-  :config
-  (setq vterm-timer-delay 0.01))
-
 ;; --- TTCN-3 ---
 (require 'ttcn3)
 
