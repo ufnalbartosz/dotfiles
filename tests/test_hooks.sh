@@ -32,6 +32,22 @@ assert_eq "" "$(gate 'echo git commit')" "echo git commit is not a commit"
 assert_eq "" "$(gate 'git commit-tree abc')" "commit-tree is not a commit"
 assert_eq "" "$(gate 'grep -r "git commit" .')" "grep for the words is not a commit"
 
+# The gate runs pytest when there is a tests/ folder. A stub pytest exits with $STUB_RC.
+mkdir -p "$tmp/pytest-bin" "$tmp/shell-tests/tests"
+git -C "$tmp/shell-tests" init -q
+# shellcheck disable=SC2016 # a stub script, not shell to expand here
+printf '#!/bin/sh\nexit "$STUB_RC"\n' >"$tmp/pytest-bin/pytest"
+chmod +x "$tmp/pytest-bin/pytest"
+# gate_code <pytest exit code>: print the gate's exit code for a commit in that repo.
+gate_code() {
+    jq -n --arg d "$tmp/shell-tests" '{tool_input: {command: "git commit -m x"}, cwd: $d}' |
+        STUB_RC=$1 PATH="$tmp/pytest-bin:$PATH" bash "$HOOKS/precommit-gate.sh" >/dev/null 2>&1
+    echo $?
+}
+assert_eq 0 "$(gate_code 0)" "passing tests let the commit through"
+assert_eq 0 "$(gate_code 5)" "a tests/ folder without Python tests lets the commit through"
+assert_eq 2 "$(gate_code 1)" "failing tests block the commit"
+
 # python-check on a machine with no ruff, uv or uvx: nothing to run, never block.
 bare_path "$tmp/bin" jq dirname cat head
 printf 'def f(x: int) -> int:\n    return x\n' >"$tmp/ok.py"
