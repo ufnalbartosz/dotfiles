@@ -20,6 +20,10 @@ the repo winning, `permissions.allow` keeps every entry from both, and old
 hook entries from earlier versions of this repo are removed. Before each
 merge the live file is copied to `~/.claude/backups/`.
 
+**Plugins set to `false`** in `claude/settings.json` are ones this setup does not
+use. The merge never deletes keys, so `false` is what turns them off on a machine
+that already has them.
+
 **The plugin marketplace is this checkout.** `claude plugin marketplace add
 <checkout>/claude-plugin` registers it as a directory marketplace. After you
 edit a skill or hook (or pull), run `install.sh` again (it runs `claude plugin
@@ -137,6 +141,8 @@ opens the file at its top; for a line, use `e path:line`. See
 | `C-c c r` / `a` / `f` | Emacs | rename / code actions / format |
 | `C-c c i` / `C-c c s` | Emacs | symbols in this file / in the project |
 | `C-c m m` / `C-c m l` | Emacs | send the region to Claude / list monet sessions |
+| `C-c s` / `C-c h o` | Emacs | search the project (ripgrep) / lines in this buffer |
+| `C-.` | Emacs | actions on the thing at point (embark) |
 | `C-c g` / `C-c e` | Emacs | magit / treemacs |
 | `C-c v` | Emacs | Markdown / HTML preview beside Emacs, refreshed on save |
 

@@ -118,20 +118,6 @@ indent yanked text (with prefix arg don't indent)."
           (message "Indented buffer.")))
       (whitespace-cleanup))))
 
-;; add duplicate line function from Prelude
-;; taken from prelude-core.el
-(defun prelude-get-positions-of-line-or-region ()
-  "Return positions (beg . end) of the current line
-or region."
-  (let (beg end)
-    (if (and mark-active (> (point) (mark)))
-        (exchange-point-and-mark))
-    (setq beg (line-beginning-position))
-    (if mark-active
-        (exchange-point-and-mark))
-    (setq end (line-end-position))
-    (cons beg end)))
-
 ;; smart openline
 (defun prelude-smart-open-line (arg)
   "Insert an empty line after the current line.

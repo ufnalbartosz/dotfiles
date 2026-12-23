@@ -91,19 +91,6 @@
 
 ;; PACKAGE: iedit
 (use-package iedit
-  :config
-  (defun iedit-dwim (arg)
-    "Starts iedit but uses \\[narrow-to-defun] to limit its scope."
-    (interactive "P")
-    (if arg
-        (iedit-mode)
-      (save-excursion
-        (save-restriction
-          (widen)
-          (if iedit-mode
-              (iedit-done)
-            (narrow-to-defun)
-            (iedit-start (current-word) (point-min) (point-max)))))))
   :bind (("C-c ;" . iedit-mode)))
 
 ;; bunch of useful editing functions
