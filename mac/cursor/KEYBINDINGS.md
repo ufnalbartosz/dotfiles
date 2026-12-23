@@ -18,7 +18,6 @@ Emacs-style keys for Cursor, from `keybindings.json` next to this file (`install
 | `Cmd+\` | `-workbench.action.terminal.split` | `terminalFocus` |
 | `Cmd+\` | `workbench.action.focusActiveEditorGroup` | `explorerViewletFocus` |
 | `Ctrl+X Ctrl+Z` | `workbench.action.toggleZenMode` | — |
-| `Ctrl+X Ctrl+G` | `gitlens.showGraphView` | — |
 | `Ctrl+X Ctrl+E` | `workbench.view.explorer` | — |
 | `Ctrl+X Ctrl+T` | `workbench.action.terminal.toggleTerminal` | — |
 | `Ctrl+X Ctrl+S` | `workbench.action.files.save` | `editorTextFocus` |
@@ -30,9 +29,7 @@ Emacs-style keys for Cursor, from `keybindings.json` next to this file (`install
 | `Ctrl+X Ctrl+I` | `editor.action.indentLines` | `editorTextFocus && !editorReadonly` |
 | `Alt+Shift+P` | `editor.action.moveLinesUpAction` | `editorTextFocus && !editorReadonly` |
 | `Alt+Shift+N` | `editor.action.moveLinesDownAction` | `editorTextFocus && !editorReadonly` |
-| `Ctrl+X Ctrl+P` | `test-navigator.jumpTest` | `editorTextFocus` |
 | `Cmd+.` | `editor.action.revealDefinition` | `editorHasDefinitionProvider && editorTextFocus` |
-| `Ctrl+X Ctrl+Shift+P` | `test-navigator.createTest` | `editorTextFocus` |
 | `Cmd+,` | `-workbench.action.openSettings` | — |
 | `Cmd+,` | `workbench.action.navigateBack` | — |
 | `Cmd+/` | `editor.action.commentLine` | `editorTextFocus && !editorReadonly` |
@@ -40,8 +37,6 @@ Emacs-style keys for Cursor, from `keybindings.json` next to this file (`install
 | `Cmd+J` | `workbench.action.togglePanel` | — |
 | `Cmd+J` | `-workbench.action.chat.toggleAgentMode` | — |
 | `escape` | `workbench.action.chat.stopInChatSession` | `inChat` |
-| `Alt+Cmd+J` | `runCommands` | `editorTextFocus && (resourceExtname == .json \|\| resourceExtname == .jsonc)` |
-| `Alt+Shift+Cmd+J` | `runCommands` | `editorTextFocus && (resourceExtname == .json \|\| resourceExtname == .jsonc)` |
 | `Ctrl+X Ctrl+F` | `workbench.action.quickOpen` | — |
 | `Ctrl+X B` | `workbench.action.showAllEditorsByMostRecentlyUsed` | — |
 | `Ctrl+X K` | `workbench.action.closeActiveEditor` | `!terminalFocus` |
