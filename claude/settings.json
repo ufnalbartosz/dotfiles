@@ -15,14 +15,14 @@
     "typescript-lsp@claude-plugins-official": true,
     "pyright-lsp@claude-plugins-official": true,
     "playwright@claude-plugins-official": true,
-    "context7@claude-plugins-official": true,
-    "github@claude-plugins-official": true,
-    "commit-commands@claude-plugins-official": true,
-    "feature-dev@claude-plugins-official": true,
+    "context7@claude-plugins-official": false,
+    "github@claude-plugins-official": false,
+    "commit-commands@claude-plugins-official": false,
+    "feature-dev@claude-plugins-official": false,
     "superpowers@claude-plugins-official": true,
-    "claude-code-setup@claude-plugins-official": true,
+    "claude-code-setup@claude-plugins-official": false,
     "exa@claude-plugins-official": true,
-    "claude-api@anthropic-agent-skills": true
+    "claude-api@anthropic-agent-skills": false
   },
   "extraKnownMarketplaces": {
     "anthropic-agent-skills": {
@@ -39,8 +39,6 @@
     "enabled": true,
     "mode": "hold"
   },
-  "voiceEnabled": true,
   "agentPushNotifEnabled": true,
-  "skipWorkflowUsageWarning": true,
-  "enableLsp": true
+  "skipWorkflowUsageWarning": true
 }
