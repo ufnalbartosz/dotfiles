@@ -63,7 +63,7 @@ assert_eq 1 "$(grep -c 'shell/init.zsh' "$HOME/.zshrc")" ".zshrc sources init.zs
 # --- second run is a no-op and --check agrees ---
 install >/dev/null 2>&1
 assert_eq 1 "$(grep -c 'shell/init.zsh' "$HOME/.zshrc")" ".zshrc line not duplicated"
-assert_eq 1 "$(git config --file "$HOME/.gitconfig" --get-all include.path | grep -c dotfiles)" "include not duplicated"
+assert_eq 1 "$(git config --file "$HOME/.gitconfig" --get-all include.path | grep -Fxc "$REPO/git/gitconfig")" "include not duplicated"
 out=$(install --check 2>&1)
 assert_eq 0 $? "--check exits 0 when in sync"
 
@@ -146,6 +146,8 @@ command -v basedpyright-langserver >/dev/null 2>&1 ||
     assert_contains "$log" "uv tool install basedpyright" "installs basedpyright with uv"
 command -v bash-language-server >/dev/null 2>&1 ||
     assert_contains "$log" "npm install -g bash-language-server" "installs bash-language-server with npm"
+command -v typescript-language-server >/dev/null 2>&1 ||
+    assert_contains "$log" "npm install -g typescript-language-server typescript@6" "installs TypeScript 6, which has tsserver"
 if [ "$(uname)" = Darwin ] && command -v osacompile >/dev/null 2>&1; then
     app="$HOME/Applications/Emacsmux.app"
     assert_eq com.ufnalbartosz.emacsmux \

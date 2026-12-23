@@ -559,7 +559,8 @@ layer_editor() {
     emacs_app
     has emacs || note "emacs not found: install Emacs 30 or newer (on macOS, --mac installs it)"
     lsp_server basedpyright-langserver uv uv tool install basedpyright
-    lsp_server typescript-language-server npm npm install -g typescript-language-server typescript
+    # TypeScript 7 has no tsserver, which typescript-language-server runs on: stay on 6.
+    lsp_server typescript-language-server npm npm install -g typescript-language-server typescript@6
     lsp_server bash-language-server npm npm install -g bash-language-server
 }
 # sudoers_rule: let cmux-sleep-sync run `pmset -b disablesleep 0|1` without a password.
