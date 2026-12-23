@@ -20,7 +20,7 @@ directly; rerun after installing Claude Code to switch to the plugin.
 | Flag | Adds |
 |---|---|
 | *(none)* | `~/.claude/CLAUDE.md`, rules, merged `settings.json`, the `dotfiles` plugin marketplace (`core`, `cmux`), `~/.zshrc` line, Oh My Zsh plugins, git include, worktrunk, tmux and vim config |
-| `--editor` | Emacs config at `~/.emacs.d`, the `e` command, language servers (basedpyright, TypeScript, Bash) |
+| `--editor` | Emacs config at `~/.emacs.d`, the `e` command, language servers (ty, TypeScript, Bash) |
 | `--mac` | Homebrew bundle (cmux, Emacs, uv, …), keep-awake for cmux agents, a cmux refresh at login, Ghostty config, the pmset sudoers rule |
 | `--cursor` | Emacs-style Cursor keybindings |
 | `--no-plugin` | skills and hooks without the plugin marketplace (links and `settings.json` hooks); also the automatic fallback when `claude` is missing or refuses plugins |

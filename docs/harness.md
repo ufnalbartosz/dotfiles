@@ -20,6 +20,11 @@ the repo winning, `permissions.allow` keeps every entry from both, and old
 hook entries from earlier versions of this repo are removed. Before each
 merge the live file is copied to `~/.claude/backups/`.
 
+**Python code navigation** in Claude Code comes from the `core` plugin: `.lsp.json`
+starts `uvx ty server`. The official `pyright-lsp` plugin is off, because only one
+server can handle `.py` files. `--no-plugin` machines get no Python server. To go back
+to pyright, delete `.lsp.json`, set `pyright-lsp` to `true` and install `pyright`.
+
 **Plugins set to `false`** in `claude/settings.json` are ones this setup does not
 use. The merge never deletes keys, so `false` is what turns them off on a machine
 that already has them.
@@ -63,7 +68,7 @@ When `~/.codex` exists, `AGENTS.md` is also linked to `~/.codex/AGENTS.md`.
 ## zsh and git
 
 `~/.zshrc` gets one line that sources `shell/init.zsh`. That file adds
-`~/.local/bin` to `PATH`, loads `shell/terminal-tools.zsh` (`fif`, `p`), the
+`~/.local/bin` to `PATH`, loads `shell/terminal-tools.zsh` (`fif`, `p`, zoxide's `z`), the
 macOS sleep helpers (`sleep-disabled`, `sleep-enabled`, `sleep-status`) and
 `shell/zsh-keys.zsh` (Emacs line editing). When Oh My Zsh is installed, the
 installer adds zsh-autosuggestions and zsh-syntax-highlighting.
@@ -76,7 +81,7 @@ installed (less and cat otherwise), zdiff3 conflicts.
 
 `emacs/` is linked to `~/.emacs.d`; `bin/e` to `~/.local/bin/e`. The config
 needs Emacs 30 or newer. eglot starts a language server for each project
-file: basedpyright (or pyright) for Python, typescript-language-server,
+file: ty (else basedpyright or pyright) for Python, typescript-language-server,
 bash-language-server. `--editor` installs the missing ones.
 
 **`e path:line`** opens a file in the Emacs of the current cmux workspace.

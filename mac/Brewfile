@@ -14,14 +14,12 @@ brew "jq"          # jq: JSON on the command line; install.sh and the hooks use 
 brew "node"        # node: npx, and npm for the TypeScript and Bash language servers
 brew "ripgrep"     # rg: fast code search
 brew "fzf"         # fzf: interactive fuzzy finder
+brew "zoxide"      # zoxide: z <part of a path> jumps to a folder you use often
 brew "bat"         # bat: syntax-highlighted previews for fzf
 brew "worktrunk"   # wt: git worktree management
 brew "direnv"      # direnv: per-directory env, auto-activates each worktree's .venv on cd
 brew "tmux"        # tmux: persistent terminal sessions
-brew "uv"          # uv: Python (uv, uvx: ruff, mypy, basedpyright)
-
-# Python tooling
-brew "pyright"     # pyright: Python language server for Claude Code's pyright-lsp plugin
+brew "uv"          # uv: Python (uv, uvx: ruff, mypy, ty)
 
 # Apps
 cask "cmux"        # /Applications/cmux.app: terminal with agent status, notifications, session resume

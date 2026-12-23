@@ -1,0 +1,14 @@
+{
+  "ty": {
+    "command": "uvx",
+    "args": [
+      "--quiet",
+      "ty",
+      "server"
+    ],
+    "extensionToLanguage": {
+      ".py": "python",
+      ".pyi": "python"
+    }
+  }
+}

@@ -1,8 +1,7 @@
 ;; PYTHON CONFIG: tree-sitter mode, ruff formatting, rainbow delimiters.
 ;;
-;; eglot starts from lsp-config.el. Its default server list picks basedpyright
-;; when installed (`uv tool install basedpyright`; adds inlay hints and type
-;; hierarchy), else pyright. ruff formats; it is not used for navigation.
+;; eglot starts from lsp-config.el, which picks ty when installed (`uv tool install
+;; ty`), else basedpyright or pyright. ruff formats; it is not used for navigation.
 
 ;; --- Tree-sitter for Python ---
 ;; Remap python-mode to python-ts-mode when tree-sitter grammar is available
