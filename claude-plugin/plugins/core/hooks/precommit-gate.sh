@@ -85,6 +85,14 @@ if command -v ruff >/dev/null 2>&1 && git diff --cached --name-only --diff-filte
     || fail "ruff check failed" "$out"
 fi
 
+# run_pytest <command...>: run it; block the commit when tests fail. Exit code 5 means
+# pytest collected no tests (a tests/ folder of shell or JS tests): let the commit through.
+run_pytest() {
+  local rc=0
+  out=$("$@" 2>&1) || rc=$?
+  [ "$rc" -eq 0 ] || [ "$rc" -eq 5 ] || fail "pytest failed" "$out"
+}
+
 # Run the project's tests.
 # Opt-out for repos whose tests are red by design (e.g. exercise templates).
 [ -f .claude/allow-red-tests ] && exit 0
@@ -93,11 +101,11 @@ if [ -f package.json ] && jq -e '.scripts.test and (.scripts.test | contains("no
 elif [ -f pytest.ini ] || [ -f conftest.py ] || [ -d tests ] || grep -qs '\[tool\.pytest' pyproject.toml; then
   # Prefer the project's own environment (uv), then a global pytest.
   if [ -f pyproject.toml ] && command -v uv >/dev/null 2>&1 && uv run --quiet python -c 'import pytest' >/dev/null 2>&1; then
-    out=$(uv run --quiet python -m pytest -x -q 2>&1) || fail "pytest failed" "$out"
+    run_pytest uv run --quiet python -m pytest -x -q
   elif command -v pytest >/dev/null 2>&1; then
-    out=$(pytest -x -q 2>&1) || fail "pytest failed" "$out"
+    run_pytest pytest -x -q
   elif python3 -c 'import pytest' >/dev/null 2>&1; then
-    out=$(python3 -m pytest -x -q 2>&1) || fail "pytest failed" "$out"
+    run_pytest python3 -m pytest -x -q
   fi
 fi
 
