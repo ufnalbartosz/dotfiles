@@ -449,7 +449,7 @@ ohmyzsh() {
     # zsh-syntax-highlighting must stay last.
     plugins="git"
     has fzf && plugins="$plugins fzf"
-    plugins="$plugins z sudo extract"
+    plugins="$plugins sudo extract"
     has gh && plugins="$plugins gh"
     [ "$(uname)" = Darwin ] && plugins="$plugins macos"
     plugins="$plugins copypath colored-man-pages zsh-autosuggestions zsh-syntax-highlighting"
@@ -558,7 +558,7 @@ layer_editor() {
     link "$DOTFILES/bin/cmux-preview" "$HOME/.local/bin/cmux-preview"
     emacs_app
     has emacs || note "emacs not found: install Emacs 30 or newer (on macOS, --mac installs it)"
-    lsp_server basedpyright-langserver uv uv tool install basedpyright
+    lsp_server ty uv uv tool install ty
     # TypeScript 7 has no tsserver, which typescript-language-server runs on: stay on 6.
     lsp_server typescript-language-server npm npm install -g typescript-language-server typescript@6
     lsp_server bash-language-server npm npm install -g bash-language-server

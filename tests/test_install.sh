@@ -142,8 +142,8 @@ assert_link "$HOME/.local/bin/cmux-preview" "$copy/bin/cmux-preview"
 assert_eq "(old)" "$(cat "$HOME"/.emacs.d.bak-*/init.el)" "old ~/.emacs.d backed up"
 if [ -d "$copy/emacs/elpa/somepkg" ]; then pass "installed packages carried over"; else fail "installed packages carried over"; fi
 log=$(cat "$STUB_LOG")
-command -v basedpyright-langserver >/dev/null 2>&1 ||
-    assert_contains "$log" "uv tool install basedpyright" "installs basedpyright with uv"
+command -v ty >/dev/null 2>&1 ||
+    assert_contains "$log" "uv tool install ty" "installs ty with uv"
 command -v bash-language-server >/dev/null 2>&1 ||
     assert_contains "$log" "npm install -g bash-language-server" "installs bash-language-server with npm"
 command -v typescript-language-server >/dev/null 2>&1 ||

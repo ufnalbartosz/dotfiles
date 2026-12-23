@@ -113,7 +113,8 @@ assert_eq "emacs-custom.el" "$out" "custom-file is emacs-custom.el"
 assert_eq 0 "$(grep -c custom-set-variables "$REPO/emacs/init.el")" "init.el holds no custom-set-variables"
 
 # --- eglot: cross-file definition and hover, in a daemon like the real thing ---
-if ! command -v basedpyright-langserver >/dev/null 2>&1 && ! command -v pyright-langserver >/dev/null 2>&1; then
+if ! command -v ty >/dev/null 2>&1 && ! command -v basedpyright-langserver >/dev/null 2>&1 &&
+    ! command -v pyright-langserver >/dev/null 2>&1; then
     pass "skipped navigation: no Python language server"
     done_testing
 fi
@@ -173,9 +174,9 @@ out=$(ec "(progn (find-file \"$tmp/proj/shop/service.py\")
   (if (eglot-current-server) \"connected\" \"no server\"))")
 assert_eq "connected" "$out" "eglot connects to a Python server"
 [ "$out" = connected ] || skip_navigation "eglot did not connect"
-if command -v basedpyright-langserver >/dev/null 2>&1; then
+if command -v ty >/dev/null 2>&1; then
     assert_contains "$(ec '(with-current-buffer "service.py" (format "%s" (process-command (jsonrpc--process (eglot-current-server)))))')" \
-        "basedpyright-langserver" "eglot prefers basedpyright when installed"
+        "ty server" "eglot prefers ty when installed"
 fi
 
 def=$(ec "(with-current-buffer \"service.py\"

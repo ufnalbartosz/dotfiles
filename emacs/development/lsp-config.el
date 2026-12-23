@@ -2,7 +2,7 @@
 ;; grammars, and consult-based navigation.
 ;;
 ;; Servers (`install.sh --editor` installs the missing ones it can):
-;;   Python      basedpyright (else pyright)   TypeScript/JS  typescript-language-server
+;;   Python      ty (else basedpyright, pyright)   TypeScript/JS  typescript-language-server
 ;;   Shell       bash-language-server          C/C++          clangd
 ;;
 ;; Keys: M-. definition, M-? references, M-, back, C-h . docs at point,
@@ -10,6 +10,14 @@
 ;;       C-c c r rename, C-c c a code actions, C-c c f format.
 
 (require 'eglot)
+
+;; ty first: eglot's own list puts it after basedpyright and pyright.
+(add-to-list 'eglot-server-programs
+             `((python-mode python-ts-mode)
+               . ,(eglot-alternatives
+                   '(("ty" "server")
+                     ("basedpyright-langserver" "--stdio")
+                     ("pyright-langserver" "--stdio")))))
 
 (defun my/eglot-server-available-p ()
   "Return non-nil when a language server for this buffer's mode is installed.
@@ -36,13 +44,20 @@ modes eglot has no server for), so check that the program exists."
 (define-key eglot-mode-map (kbd "C-c c a") #'eglot-code-actions)
 (define-key eglot-mode-map (kbd "C-c c f") #'eglot-format-buffer)
 
-;; Tree-sitter grammars, built on first use when a C compiler is available.
-(use-package treesit-auto
-  :custom
-  (treesit-auto-install (and (executable-find "cc") t))
-  :config
-  (treesit-auto-add-to-auto-mode-alist 'all)
-  (global-treesit-auto-mode))
+;; Tree-sitter grammars, built on first use when a C compiler is available. Emacs 31
+;; does this itself; Emacs 30 needs the treesit-auto package. The 31 options need
+;; `setopt': `setq' would not run the setter that turns the modes on.
+(if (>= emacs-major-version 31)
+    (when (executable-find "cc")
+      (require 'treesit)
+      (setopt treesit-auto-install-grammar 'always
+              treesit-enabled-modes t))
+  (use-package treesit-auto
+    :custom
+    (treesit-auto-install (and (executable-find "cc") t))
+    :config
+    (treesit-auto-add-to-auto-mode-alist 'all)
+    (global-treesit-auto-mode)))
 
 ;; Definition and reference lists in the minibuffer, with preview.
 (with-eval-after-load 'consult

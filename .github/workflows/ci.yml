@@ -9,7 +9,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Shellcheck
         run: shellcheck install.sh bin/e bin/cmux-preview mac/cmux/cmux-sleep-sync claude-plugin/plugins/*/hooks/*.sh tests/*.sh
