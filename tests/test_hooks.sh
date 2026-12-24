@@ -57,4 +57,17 @@ code=$?
 assert_eq "0" "$code" "python-check exits 0 without ruff/uv"
 assert_eq "" "$out" "python-check is silent without ruff/uv"
 
+# --- direnv-env: the folder's direnv variables go to CLAUDE_ENV_FILE ---
+mkdir -p "$tmp/direnv-bin"
+# shellcheck disable=SC2016 # a stub script, not shell to expand here
+printf '%s\n' '#!/bin/sh' '[ "$*" = "export bash" ] && [ -z "${BLOCKED:-}" ] || exit 1' 'echo "export FROM_ENVRC=1;"' >"$tmp/direnv-bin/direnv"
+chmod +x "$tmp/direnv-bin/direnv"
+envfile=$tmp/claude-env
+echo 'export OTHER=1' >"$envfile"
+echo '{}' | CLAUDE_ENV_FILE=$envfile PATH="$tmp/direnv-bin:$PATH" sh "$HOOKS/direnv-env.sh"
+assert_eq "export OTHER=1
+export FROM_ENVRC=1;" "$(cat "$envfile")" "direnv variables added, other hooks' lines kept"
+echo '{}' | BLOCKED=1 CLAUDE_ENV_FILE=$envfile PATH="$tmp/direnv-bin:$PATH" sh "$HOOKS/direnv-env.sh"
+assert_eq "0 2" "$? $(wc -l <"$envfile" | tr -d ' ')" "an .envrc that is not allowed changes nothing"
+
 done_testing

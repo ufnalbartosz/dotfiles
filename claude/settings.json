@@ -32,6 +32,11 @@
       }
     }
   },
+  "worktree": {
+    "symlinkDirectories": [
+      ".venv"
+    ]
+  },
   "cleanupPeriodDays": 90,
   "language": "English",
   "tui": "fullscreen",

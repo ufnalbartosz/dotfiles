@@ -461,6 +461,18 @@ ohmyzsh() {
             rm -f "$tmp"
         fi
     fi
+    # Agents read ~/.zshrc in a non-interactive shell: they need its exports, not Oh My Zsh.
+    # Only the stock source line is changed.
+    # shellcheck disable=SC2016 # a regex that matches a literal $ZSH
+    stock='^source "?(\$ZSH|\$\{ZSH\})/oh-my-zsh\.sh"?[[:space:]]*$'
+    if grep -Eq "$stock" "$HOME/.zshrc" 2>/dev/null; then
+        if change "load Oh My Zsh only in interactive shells in ~/.zshrc"; then
+            tmp=$(mktemp)
+            sed -E "/$(printf '%s' "$stock" | sed 's:/:\\/:g')/s/^/[[ -o interactive ]] \&\& /" "$HOME/.zshrc" >"$tmp"
+            cat "$tmp" >"$HOME/.zshrc"
+            rm -f "$tmp"
+        fi
+    fi
 }
 
 gitconfig() {

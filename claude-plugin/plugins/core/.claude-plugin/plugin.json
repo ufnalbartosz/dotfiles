@@ -1,4 +1,4 @@
 {
   "name": "core",
-  "description": "Python check and pre-commit gate hooks; karpathy-guidelines, asd-ste100, rewriting-git-history and dotfiles skills"
+  "description": "Python check, pre-commit gate and direnv hooks; karpathy-guidelines, asd-ste100, rewriting-git-history and dotfiles skills"
 }
