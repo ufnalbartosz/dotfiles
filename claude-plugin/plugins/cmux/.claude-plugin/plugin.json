@@ -1,4 +1,4 @@
 {
   "name": "cmux",
-  "description": "cmux session skills (link-sessions, rename-sessions) and keep-awake hooks for cmux-sleep-sync"
+  "description": "Keep-awake hooks for cmux-sleep-sync"
 }

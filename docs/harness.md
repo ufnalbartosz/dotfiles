@@ -36,8 +36,17 @@ update`) and start a new session.
 
 | Plugin | Skills | Hooks |
 |---|---|---|
-| `core` | `karpathy-guidelines`, `asd-ste100`, `rewriting-git-history`, `dotfiles` | `python-check.sh` after Write/Edit (ruff + mypy --strict on `.py` files); `precommit-gate.sh` before `git commit` (the repo's pre-commit hooks) |
-| `cmux` | `link-sessions`, `rename-sessions` | `keep-awake.sh` on prompt, stop and session end (runs `cmux-sleep-sync` when `--mac` linked it) |
+| `core` | `karpathy-guidelines`, `asd-ste100`, `rewriting-git-history`, `dotfiles` | `python-check.sh` after Write/Edit (ruff + mypy --strict on `.py` files); `precommit-gate.sh` before `git commit` (the repo's pre-commit hooks); `direnv-env.sh` at session start and on `cd` (the folder's `.envrc` reaches Claude's commands) |
+| `cmux` | none | `keep-awake.sh` on prompt, stop and session end (runs `cmux-sleep-sync` when `--mac` linked it) |
+
+Sessions message each other with Claude Code's own
+[cross-session messaging](https://code.claude.com/docs/en/cross-session-messaging):
+ask Claude to tell or ask another session, or type `@` and its name. `/rename` sets that
+name, and `/list-agents` shows who can be reached.
+
+**Worktrees made by Claude Code** (`--worktree`, background sessions, isolated subagents)
+link the main checkout's `.venv` through `worktree.symlinkDirectories`, as
+`git/worktrunk.toml` does for `wt`.
 
 `install.sh --no-plugin` skips the marketplace: it links the skill folders
 into `~/.claude/skills/` and writes the same hooks into `settings.json` with
@@ -71,7 +80,10 @@ When `~/.codex` exists, `AGENTS.md` is also linked to `~/.codex/AGENTS.md`.
 `~/.local/bin` to `PATH`, loads `shell/terminal-tools.zsh` (`fif`, `p`, zoxide's `z`), the
 macOS sleep helpers (`sleep-disabled`, `sleep-enabled`, `sleep-status`) and
 `shell/zsh-keys.zsh` (Emacs line editing). When Oh My Zsh is installed, the
-installer adds zsh-autosuggestions and zsh-syntax-highlighting.
+installer adds zsh-autosuggestions and zsh-syntax-highlighting, and makes `~/.zshrc`
+load Oh My Zsh only in interactive shells. Claude Code reads `~/.zshrc` in a
+non-interactive shell, so it skips Oh My Zsh's aliases and functions but keeps your
+exports and `init.zsh`.
 
 `~/.gitconfig` includes `git/gitconfig`: delta as pager and diff filter when it is
 installed (less and cat otherwise), zdiff3 conflicts.

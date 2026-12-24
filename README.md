@@ -54,8 +54,9 @@ claude/
   rules/python.md    loads when a session touches Python files
 claude-plugin/       the "dotfiles" plugin marketplace
   plugins/core/      skills: karpathy-guidelines, asd-ste100, rewriting-git-history, dotfiles
-                     hooks: ruff + mypy after edits, pre-commit gate before commits
-  plugins/cmux/      skills: link-sessions, rename-sessions; hooks: keep-awake
+                     hooks: ruff + mypy after edits, pre-commit gate before commits,
+                     direnv in Claude's shell
+  plugins/cmux/      hooks: keep-awake
 emacs/               ~/.emacs.d: eglot, tree-sitter, corfu, consult, monet
 bin/e                open path:line in the workspace's Emacs
 shell/               init.zsh (sourced from ~/.zshrc), tools, key bindings

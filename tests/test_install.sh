@@ -115,7 +115,7 @@ assert_eq 1 "$(grep -c '^export FOO=1$' "$HOME/.zshrc")" "user lines kept"
 fresh_home noplugin
 install --no-plugin >/dev/null 2>&1
 assert_link "$HOME/.claude/skills/karpathy-guidelines" "$REPO/claude-plugin/plugins/core/skills/karpathy-guidelines"
-assert_link "$HOME/.claude/skills/link-sessions" "$REPO/claude-plugin/plugins/cmux/skills/link-sessions"
+assert_link "$HOME/.claude/skills/dotfiles" "$REPO/claude-plugin/plugins/core/skills/dotfiles"
 assert_contains "$(settings '[.hooks.PostToolUse[].hooks[].command]')" "$REPO/claude-plugin/plugins/core/hooks/python-check.sh" "python-check hook merged"
 assert_eq 'null' "$(settings '.enabledPlugins["core@dotfiles"]')" "core plugin not enabled without the marketplace"
 if [ -s "$STUB_LOG" ]; then fail "--no-plugin does not call claude"; else pass "--no-plugin does not call claude"; fi
@@ -221,7 +221,7 @@ assert_contains "$out" "plugins unavailable" "says the plugins could not be inst
 assert_eq 0 "$(printf '%s\n' "$out" | grep -c 'installed and refreshed')" "no false success message"
 fresh_home noclaude
 PATH="$(dirname "$(command -v jq)"):/usr/bin:/bin" sh "$REPO/install.sh" >/dev/null 2>&1
-assert_link "$HOME/.claude/skills/link-sessions" "$REPO/claude-plugin/plugins/cmux/skills/link-sessions"
+assert_link "$HOME/.claude/skills/dotfiles" "$REPO/claude-plugin/plugins/core/skills/dotfiles"
 
 # --- a plain re-run keeps the layers of the last run ---
 HOME="$tmp/home cursor"
@@ -267,7 +267,9 @@ assert_contains "$out" "cleanupPeriodDays" "--check names the keys that would ch
 # --- Oh My Zsh: plugins for tools the machine lacks are left out ---
 fresh_home omz
 mkdir -p "$HOME/.oh-my-zsh/custom/plugins/zsh-autosuggestions" "$HOME/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting"
-printf '%s\n' 'plugins=(git)' >"$HOME/.zshrc"
+# shellcheck disable=SC2016 # zsh code for ~/.zshrc, not shell to expand here
+printf '%s\n' 'export ZSH="$HOME/.oh-my-zsh"' 'plugins=(git)' 'source $ZSH/oh-my-zsh.sh' 'export AFTER=1' >"$HOME/.zshrc"
+echo 'alias omz_alias=true' >"$HOME/.oh-my-zsh/oh-my-zsh.sh"
 # A PATH of the system tools minus fzf and gh, which CI runners have in /usr/bin.
 mkdir -p "$tmp/nofzf"
 for dir in "$(dirname "$(command -v jq)")" /usr/bin /bin; do
@@ -281,6 +283,19 @@ PATH="$tmp/stub:$tmp/nofzf" sh "$REPO/install.sh" >/dev/null 2>&1
 line=$(grep '^plugins=' "$HOME/.zshrc")
 case $line in *" fzf "* | *" gh "*) fail "no fzf or gh plugin without fzf and gh: $line" ;; *) pass "no fzf or gh plugin without fzf and gh" ;; esac
 assert_contains "$line" "zsh-autosuggestions zsh-syntax-highlighting)" "syntax highlighting stays last"
+
+# --- Oh My Zsh loads for a person, not for an agent's non-interactive shell ---
+# shellcheck disable=SC2016 # the line as it stands in ~/.zshrc
+guarded='[[ -o interactive ]] && source $ZSH/oh-my-zsh.sh'
+assert_eq 1 "$(grep -Fxc "$guarded" "$HOME/.zshrc")" "Oh My Zsh line is guarded"
+PATH="$tmp/stub:$tmp/nofzf" sh "$REPO/install.sh" >/dev/null 2>&1
+assert_eq 1 "$(grep -Fxc "$guarded" "$HOME/.zshrc")" "guard not added twice"
+if command -v zsh >/dev/null 2>&1; then
+    # shellcheck disable=SC2016 # zsh code
+    probe='source "$HOME/.zshrc" 2>/dev/null; print "$+aliases[omz_alias] $AFTER $+functions[fif]"'
+    assert_eq "0 1 1" "$(zsh -fc "$probe")" "agent shell: exports and init.zsh, no Oh My Zsh"
+    assert_eq "1 1 1" "$(zsh -fic "$probe" 2>/dev/null)" "interactive shell: Oh My Zsh too"
+fi
 
 # --- the zsh entry point loads the tools ---
 if command -v zsh >/dev/null 2>&1; then

@@ -8,12 +8,12 @@
     {
       "name": "core",
       "source": "./plugins/core",
-      "description": "Python check and pre-commit gate hooks; karpathy-guidelines, asd-ste100, rewriting-git-history and dotfiles skills"
+      "description": "Python check, pre-commit gate and direnv hooks; karpathy-guidelines, asd-ste100, rewriting-git-history and dotfiles skills"
     },
     {
       "name": "cmux",
       "source": "./plugins/cmux",
-      "description": "cmux session skills (link-sessions, rename-sessions) and keep-awake hooks for cmux-sleep-sync"
+      "description": "Keep-awake hooks for cmux-sleep-sync"
     }
   ]
 }
